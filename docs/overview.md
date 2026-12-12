@@ -24,7 +24,7 @@ Solid boxes are in use. Dashed boxes arrive with the milestone they name.
 ### Level 1: who and what Homewok talks to
 
 ```mermaid
-%%{init: {"flowchart": {"htmlLabels": false}} }%%
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}} }%%
 flowchart TB
     cook(["Household cook, on an iPhone"])
     homewok["Homewok<br/>keeps track of the kitchen<br/>and suggests tonight's dinner"]
@@ -45,7 +45,7 @@ flowchart TB
 ### Level 2: the parts that run on their own
 
 ```mermaid
-%%{init: {"flowchart": {"htmlLabels": false}} }%%
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}} }%%
 flowchart TB
     cook(["Household cook"])
 
@@ -82,7 +82,7 @@ The arrows carry the main rules from `docs/decisions.md`:
 ### Level 3: inside the iOS app
 
 ```mermaid
-%%{init: {"flowchart": {"htmlLabels": false}} }%%
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}} }%%
 flowchart LR
     routes["app/<br/>routes: which<br/>screen is where"]
 
