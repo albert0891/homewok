@@ -24,16 +24,17 @@ Solid boxes are in use. Dashed boxes arrive with the milestone they name.
 ### Level 1: who and what Homewok talks to
 
 ```mermaid
+%%{init: {"flowchart": {"htmlLabels": false}} }%%
 flowchart TB
     cook(["Household cook, on an iPhone"])
     homewok["Homewok<br/>keeps track of the kitchen<br/>and suggests tonight's dinner"]
     google["Google sign-in<br/>since M1"]
-    gemini["Gemini API<br/>reads messy input, writes recipes<br/>from M3"]
+    gemini["Gemini API<br/>reads messy input,<br/>writes recipes<br/>from M3"]
     apple["Apple push service<br/>delivers the daily message<br/>from M5"]
 
     cook -->|"adds food, picks dinner"| homewok
     homewok -->|"signs in with"| google
-    homewok -->|"sends text, photos, and voice"| gemini
+    homewok -->|"sends text, photos, voice"| gemini
     homewok -->|"one message a day"| apple
     apple -.->|"notification"| cook
 
@@ -44,29 +45,28 @@ flowchart TB
 ### Level 2: the parts that run on their own
 
 ```mermaid
+%%{init: {"flowchart": {"htmlLabels": false}} }%%
 flowchart TB
     cook(["Household cook"])
 
     subgraph homewok["Homewok"]
         app["iOS app<br/>Expo, React Native, TypeScript<br/>since M1"]
         db[("Supabase<br/>Postgres, sign-in, file storage<br/>since M1")]
-        ai["AI server<br/>Python, FastAPI<br/>M3 on the Mac, on AWS from Deploy"]
+        ai["AI server<br/>Python, FastAPI<br/>M3 on the Mac,<br/>on AWS from Deploy"]
         jobs["Edge Function<br/>the daily message<br/>M5"]
     end
 
     google["Google sign-in<br/>since M1"]
     gemini["Gemini API<br/>M3"]
-    push["Expo push over Apple's APNs<br/>M5"]
+    push["Expo push and Apple's APNs<br/>deliver the daily message<br/>M5"]
 
     cook -->|"uses"| app
     app -->|"signs in with"| google
     app -->|"reads rows, saves each action<br/>with one apply_changes call"| db
     app -->|"quick add (M3), dinner ideas (M4),<br/>photos and voice (M6)"| ai
-    ai -->|"checks the sign-in"| db
     ai -->|"prompt with a time limit<br/>and a token cap"| gemini
     db -->|"on a schedule"| jobs
-    jobs -->|"one message a day"| push
-    push -.->|"notification"| cook
+    jobs --> push
 
     classDef later stroke-dasharray: 6 4
     class ai,jobs,gemini,push later
@@ -82,24 +82,25 @@ The arrows carry the main rules from `docs/decisions.md`:
 ### Level 3: inside the iOS app
 
 ```mermaid
-flowchart TB
-    routes["app/<br/>routes: which screen is where"]
+%%{init: {"flowchart": {"htmlLabels": false}} }%%
+flowchart LR
+    routes["app/<br/>routes: which<br/>screen is where"]
 
     subgraph features["features/"]
-        auth["auth<br/>sign-in page, Google, the session"]
-        kitchen["kitchen<br/>Kitchen list, edit sheet,<br/>stock, amount, and date rules"]
-        shopping["shopping<br/>shopping list rules,<br/>its screen comes later in M2"]
+        auth["auth<br/>sign-in, the session"]
+        kitchen["kitchen<br/>Kitchen list, edit sheet,<br/>stock, amount, date rules"]
+        shopping["shopping<br/>shopping list rules,<br/>its screen later in M2"]
         settings["settings<br/>the Settings sheet"]
-        sample["sample<br/>Load sample kitchen,<br/>development builds only"]
-        quick["quick add line and Recent chips<br/>M3"]
+        sample["sample<br/>sample kitchen,<br/>development builds only"]
+        quick["quick add, Recent chips<br/>M3"]
         tonight["Tonight and Recipes<br/>M4"]
-        setup["setup flow and reminder settings<br/>M5"]
-        photos["photos, voice, and the review screen<br/>M6"]
+        setup["setup, reminder settings<br/>M5"]
+        photos["photos, voice, review<br/>M6"]
     end
 
-    data["data/<br/>rows and their checks, units, storages,<br/>the offline copy and the queue"]
+    data["data/<br/>rows and their checks,<br/>units, storages,<br/>offline copy and queue"]
     ui["components/ and theme/<br/>the design system in code"]
-    lib["lib/<br/>the Supabase client, the .env.local check"]
+    lib["lib/<br/>Supabase client,<br/>.env.local check"]
     db[("Supabase")]
     ai["AI server"]
 
