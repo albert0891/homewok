@@ -1,5 +1,12 @@
 # Dev Log
 
+## 2026-12-12
+
+- **Overview page with the system map (`HW-72`, docs only).** The user found that each card pulled their attention into its details, so they could not tell whether the work was still on course. On 2026-12-11 we looked at the C4 model, Kiro, and Atlassian's guide to software design documents, and chose one short page over a new tool or a full design document. `docs/overview.md` holds the goal, the current milestone, three maps in Mermaid (level 1: who and what Homewok talks to; level 2: the parts that run on their own, each tagged with the milestone that adds it; level 3: the iOS app's folders), a table of what each milestone adds to the map, and the words the cards use. The reasons, and what was passed over, are in `docs/decisions.md` under Milestone Sign-off.
+- **Each card opens and closes with where it sits** (`CLAUDE.md`, Working With the User, rule 9): the done-when line it serves, the box on the map it touches, and how many cards are still open in its epic. A side finding gets one line, as a backlog card. `CLAUDE.md`'s Docs Map lists the overview, and its status line points to it. At each milestone sign-off the overview moves on (`docs/decisions.md`, Done).
+- Level 3 was drawn from the code's imports: the routes use the features; the features use `data/`, `components/`, and `theme/`; `data/` and `features/auth` reach Supabase through `lib/`.
+- New backlog cards for two skills, outside any milestone: `HW-73` (the steps for doing a card) and `HW-74` (the steps for running the app on the Simulator). A skill is a step-by-step instruction file in the repo that Claude loads only when the work matches it. Today those steps sit in `CLAUDE.md` and in Claude's own notes outside the repo.
+
 ## 2026-11-21
 
 - **Order of milestone 2 reviewed, and the cards changed to match** (no code). Three cards had checks that needed a card ranked after them: `HW-15` and `HW-17` end with Add to list, which `HW-19` builds, and `HW-17` also needs `HW-18`'s check-off. The order in Jira is now `HW-13`, `HW-14`, `HW-16`, `HW-19`, `HW-15`, `HW-18`, `HW-17`, the new `HW-65`, `HW-20` with `HW-26`, `HW-62`, `HW-61`, `HW-63`.
