@@ -58,6 +58,23 @@ describe('addFoodToList', () => {
     expect(already).toBe(false);
   });
 
+  it('lists a used-up food with the last amount bought', () => {
+    const milk = ingredient({ id: id(2), name: 'Milk', tracking: 'volume', usual_amount: toBase(0.5, 'gal'), usual_unit: 'gal' });
+
+    const { changes } = addFoodToList(household({ ingredients: [milk] }), milk.id, id(900), now);
+
+    expect(changes.items?.[0]).toMatchObject({ ingredient_id: milk.id, name: 'Milk', unit: 'gal', label: null });
+    expect(changes.items?.[0]?.amount).toBeCloseTo(toBase(0.5, 'gal'), 6);
+  });
+
+  it('keeps a counted food’s own word', () => {
+    const blocks = { ...tofu, usual_amount: 2, usual_unit: 'count', usual_label: 'block' } as const;
+
+    const { changes } = addFoodToList(household({ ingredients: [blocks] }), tofu.id, id(900), now);
+
+    expect(changes.items?.[0]).toMatchObject({ amount: 2, unit: 'count', label: 'block' });
+  });
+
   it('says so when the food is on the list already', () => {
     const data = household({ ingredients: [tofu], items: [item({ name: 'Bean curd', ingredient_id: tofu.id })] });
 

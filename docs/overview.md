@@ -149,7 +149,7 @@ Summaries of the done-when lines. The full lines are in `docs/spec.md` under Don
 - **Kinds of food:** weighed, liquid, counted, and staple. A counted food is a plain number, such as 12 eggs, unless it already has its own word, such as "2 blocks" of tofu. A screen's design and a story's checks cover each kind the screen handles, new and known. Code knows three amount kinds (weight, volume, and count) plus a staple's level.
 - **Known unit:** lb, oz, fl oz, cup, gal, or count. Each is one line of data in `src/data/units.ts`, and the database refuses any other.
 - **Use soon:** a food whose date is close. The Kitchen marks it with a pill such as "Tomorrow", or with "Past date, check first". Code decides it (`src/features/kitchen/dates.ts`), never the AI.
-- **Used up and Used some:** how food is used by hand, with no amount asked. Used up removes the row's purchases and offers to add the food to the shopping list. Used some halves what is left and marks it with "~".
+- **Used up and Used some:** how food is used by hand, with no amount asked. Used up removes the row's purchases and, once none of the food is left anywhere, offers to add it to the shopping list. Used some halves what is left and marks it with "~".
 
 ### In the code
 

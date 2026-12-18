@@ -6,7 +6,7 @@
 import type { Changes } from '@/data/changes';
 import type { Batch, HouseholdData, Ingredient, ShoppingItem } from '@/data/rows';
 import { DEFAULT_STORAGE } from '@/data/storages';
-import { toBase, type UnitId, unitOf } from '@/data/units';
+import { fromBase, toBase, type UnitId, unitOf } from '@/data/units';
 import { formatAmount } from '@/features/kitchen/amounts';
 import { type Day, estimateUseBy } from '@/features/kitchen/dates';
 import {
@@ -73,7 +73,10 @@ export function addItem(data: HouseholdData, entry: NewItem, newId: string, now:
   return { changes: { items: [item] }, already: false };
 }
 
-/** Puts a food from the kitchen on the list: one that is used up, or a staple that is out. */
+/**
+ * Puts a food from the kitchen on the list: one that is used up, with the last amount
+ * bought, or a staple that is out.
+ */
 export function addFoodToList(
   data: HouseholdData,
   ingredientId: string,
@@ -84,7 +87,9 @@ export function addFoodToList(
   if (!ingredient) {
     return { changes: {}, already: false };
   }
-  return addItem(data, { name: ingredient.name }, newId, now);
+  const { usual_amount: amount, usual_unit: unit, usual_label: label } = ingredient;
+  const usual = amount && unit ? { quantity: fromBase(amount, unit), unit, label } : {};
+  return addItem(data, { name: ingredient.name, ...usual }, newId, now);
 }
 
 /** Takes an item off the list without buying it. */
