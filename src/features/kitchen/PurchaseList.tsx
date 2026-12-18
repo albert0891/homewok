@@ -1,4 +1,6 @@
+import { useFocusEffect, useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
+import { useCallback, useRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { useOpenSheet } from '@/components/useOpenSheet';
@@ -31,6 +33,7 @@ export function PurchaseList({ ingredientId, storage }: PurchaseListProps) {
   const colors = useColors();
   const today = useToday();
   const openSheet = useOpenSheet();
+  const router = useRouter();
   const { data } = useHousehold();
   const food = data?.ingredients.find((row) => row.id === ingredientId);
   const place = STORAGES.find((row) => row.id === storage);
@@ -39,8 +42,25 @@ export function PurchaseList({ ingredientId, storage }: PurchaseListProps) {
       [],
   );
 
-  // Everything here was moved, used, or removed while the list was open.
-  if (!food || !place || batches.length === 0) {
+  const empty = !food || !place || batches.length === 0;
+  // A new copy of the data while the list closes must not close a second sheet.
+  const closing = useRef(false);
+
+  // With nothing left here, for example after its last purchase was deleted, the list
+  // closes. It waits until it is the sheet in front again, so the purchase's own sheet
+  // has closed first and only the list goes.
+  useFocusEffect(
+    useCallback(() => {
+      if (empty && data && !closing.current) {
+        closing.current = true;
+        router.back();
+      }
+    }, [empty, data, router]),
+  );
+
+  // Everything here was moved, used, or removed while the list was open. The list is
+  // on its way out (above), so this only shows while it closes.
+  if (empty) {
     return (
       <View style={styles.sheet}>
         <Title size="title2">{food?.name ?? 'Edit food'}</Title>

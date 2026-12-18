@@ -1,8 +1,9 @@
 import DateTimePicker from '@react-native-community/datetimepicker';
 import * as Crypto from 'expo-crypto';
 import { useRouter } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
+  ActionSheetIOS,
   Alert,
   ScrollView,
   StyleSheet,
@@ -19,6 +20,7 @@ import { SegmentedControl } from '@/components/SegmentedControl';
 import { Stepper } from '@/components/Stepper';
 import { TextField } from '@/components/TextField';
 import { Title } from '@/components/Title';
+import type { Changes } from '@/data/changes';
 import { useHousehold, useSaveChanges } from '@/data/household';
 import { type StorageId, STORAGES } from '@/data/storages';
 import { type UnitId, unitOf } from '@/data/units';
@@ -41,6 +43,7 @@ import {
   stepped,
   type Tracking,
 } from './sheetDraft';
+import { removeBatch } from './stock';
 import { useToday } from './useToday';
 
 /** The longest food name the database takes. */
@@ -118,6 +121,20 @@ export function EditSheet({ batchId }: EditSheetProps) {
   const priceField = useRef<TextInputInstance>(null);
   // Once Save has gone through, a second tap while the sheet closes saves nothing more.
   const saved = useRef(false);
+  // A confirmed Delete waits here until the sheet has closed (see below).
+  const deletion = useRef<Changes | null>(null);
+
+  // Delete is sent once the sheet is gone. Sent at once, the purchase would leave the
+  // data while the sheet is still sliding down, and the sheet would show "isn't in the
+  // kitchen any more" on its way out. This way the row goes as the sheet closes.
+  useEffect(
+    () => () => {
+      if (deletion.current) {
+        save(deletion.current);
+      }
+    },
+    [save],
+  );
 
   const sheet = sheetFor(data, draft, today, editing);
   const isStaple = sheet.tracking === 'level';
@@ -198,6 +215,29 @@ export function EditSheet({ batchId }: EditSheetProps) {
     saved.current = true;
     save(result.changes);
     router.back();
+  }
+
+  function handleDelete() {
+    if (saved.current || !data || !editing) {
+      return;
+    }
+    // iOS asks first in an action sheet, and Cancel keeps everything (Button.md).
+    ActionSheetIOS.showActionSheetWithOptions(
+      {
+        options: ['Delete purchase', 'Cancel'],
+        destructiveButtonIndex: 0,
+        cancelButtonIndex: 1,
+      },
+      (index) => {
+        if (index !== 0 || saved.current) {
+          return;
+        }
+        saved.current = true;
+        // When it is the food's last purchase, the food goes too (stock.ts).
+        deletion.current = removeBatch(data, editing.id);
+        router.back();
+      },
+    );
   }
 
   return (
@@ -378,6 +418,9 @@ export function EditSheet({ batchId }: EditSheetProps) {
       )}
 
       <Button variant="primary" label="Save" onPress={handleSave} />
+
+      {/* Only a purchase that is already in the kitchen can be deleted. */}
+      {editing && <Button variant="destructive" label="Delete purchase" onPress={handleDelete} />}
     </ScrollView>
   );
 }
