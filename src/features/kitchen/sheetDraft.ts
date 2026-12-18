@@ -10,7 +10,7 @@
 import type { Changes } from '@/data/changes';
 import type { Batch, HouseholdData, Ingredient } from '@/data/rows';
 import { DEFAULT_STORAGE, type StorageId } from '@/data/storages';
-import { fromBase, NEW_FOOD_UNITS, type UnitId, unitOf, unitsOfKind } from '@/data/units';
+import { fromBase, type Kind, type UnitId, unitOf, unitsOfKind } from '@/data/units';
 
 import { nudge } from './amounts';
 import { type Day, estimateUseBy } from './dates';
@@ -26,6 +26,9 @@ import {
 /** An amount as the person sees it: 1.5 with 'lb'. */
 type Amount = { quantity: number; unit: UnitId };
 
+/** How a new food is kept track of until the person picks another kind (HW-67). */
+export const NEW_FOOD_KIND: Kind = 'weight';
+
 /** The highest price the field takes, in cents: $99,999.99. */
 const MAX_PRICE_CENTS = 9_999_999;
 
@@ -39,6 +42,8 @@ const PRICE_PATTERN = /^(\d+\.?\d{0,2}|\.\d{1,2})$/;
  */
 export type Draft = {
   name: string;
+  /** How a new food is kept track of, once the person has picked it. */
+  kind: Kind | null;
   /** Kept with the unit it was set in, since the number means nothing without it. */
   amount: Amount | null;
   storage: StorageId | null;
@@ -48,7 +53,14 @@ export type Draft = {
   price: string;
 };
 
-export const EMPTY_DRAFT: Draft = { name: '', amount: null, storage: null, date: null, price: '' };
+export const EMPTY_DRAFT: Draft = {
+  name: '',
+  kind: null,
+  amount: null,
+  storage: null,
+  date: null,
+  price: '',
+};
 
 /** Everything the sheet shows for a draft, and what Save keeps. */
 export type Sheet = Amount & {
@@ -60,6 +72,11 @@ export type Sheet = Amount & {
    * name field says, since that field renames it.
    */
   food: Ingredient | undefined;
+  /**
+   * How a new food is kept track of: the choice the sheet shows. Null for a food the
+   * household knows, which keeps its own kind, so the sheet shows no choice.
+   */
+  kind: Kind | null;
   /** The units to choose from. With only one, as for a counted food, there is no unit control. */
   units: UnitId[];
   /** A counted food's own word, such as "block". */
@@ -103,6 +120,7 @@ function priceText(cents: number | null): string {
 export function draftFor(food: Ingredient, batch: Batch): Draft {
   return {
     name: food.name,
+    kind: null,
     amount: { quantity: fromBase(batch.amount, batch.unit), unit: batch.unit },
     storage: batch.storage,
     date: null,
@@ -110,12 +128,27 @@ export function draftFor(food: Ingredient, batch: Batch): Draft {
   };
 }
 
-/** The units of the food's kind. A new food, or a staple, gets the units for a new food. */
-function unitsFor(food: Ingredient | undefined): UnitId[] {
+/**
+ * The kind of the food, or of a new one, as picked. A staple is offered the choice of
+ * a new food for now, as it was offered a new food's units before; HW-66 shows its
+ * level instead.
+ */
+function kindFor(
+  food: Ingredient | undefined,
+  picked: Kind | null,
+): { kind: Kind; known: boolean } {
   if (food === undefined || food.tracking === 'level') {
-    return [...NEW_FOOD_UNITS];
+    return { kind: picked ?? NEW_FOOD_KIND, known: false };
   }
-  return unitsOfKind(food.tracking).map((unit) => unit.id);
+  return { kind: food.tracking, known: true };
+}
+
+/**
+ * A new food's kind, picked in the sheet. The amount starts again at 1 of the kind's
+ * first unit, since a number means nothing in another kind's unit; the rest stays.
+ */
+export function pickKind(draft: Draft, kind: Kind): Draft {
+  return { ...draft, kind, amount: null };
 }
 
 /**
@@ -178,7 +211,8 @@ export function sheetFor(
 ): Sheet {
   const name = cleanName(draft.name);
   const food = foodFor(data, name, editing);
-  const units = unitsFor(food);
+  const { kind, known } = kindFor(food, draft.kind);
+  const units = unitsOfKind(kind).map((unit) => unit.id);
   const { quantity, unit } = amountFor(food, units, draft.amount);
   const storage = draft.storage ?? food?.usual_storage ?? DEFAULT_STORAGE;
   // Only a counted food has a word, and a new one has none yet.
@@ -187,6 +221,8 @@ export function sheetFor(
   return {
     name,
     food,
+    // Only a new food is asked. Changing a purchase never turns it into another kind.
+    kind: known || editing ? null : kind,
     units,
     quantity,
     unit,

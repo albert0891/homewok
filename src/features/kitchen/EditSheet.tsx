@@ -21,7 +21,7 @@ import { TextField } from '@/components/TextField';
 import { Title } from '@/components/Title';
 import { useHousehold, useSaveChanges } from '@/data/household';
 import { STORAGES } from '@/data/storages';
-import { type UnitId, unitOf } from '@/data/units';
+import { type Kind, type UnitId, unitOf } from '@/data/units';
 import { space, STACKED_TEXT_SCALE, type, useColors } from '@/theme/theme';
 
 import { formatQuantity } from './amounts';
@@ -32,6 +32,7 @@ import {
   draftFor,
   EMPTY_DRAFT,
   editFrom,
+  pickKind,
   type Problem,
   sheetFor,
   stepped,
@@ -46,6 +47,13 @@ const PRICE_LENGTH = 10;
 
 /** Fridge, Freezer, and Pantry, in the Kitchen list's order. */
 const STORAGE_OPTIONS = STORAGES.map((storage) => ({ value: storage.id, label: storage.label }));
+
+/** How a new food is kept track of. Staple joins them in HW-66. */
+const KIND_OPTIONS: readonly { value: Kind; label: string }[] = [
+  { value: 'weight', label: 'Weight' },
+  { value: 'volume', label: 'Volume' },
+  { value: 'count', label: 'Count' },
+];
 
 /** Amounts closer than this are the same, so a one-tap amount shows as picked. */
 const SAME_AMOUNT = 1e-9;
@@ -176,6 +184,16 @@ export function EditSheet({ batchId }: EditSheetProps) {
         returnKeyType="done"
       />
       {problem && problem.kind !== 'price' && <ProblemText problem={problem} />}
+
+      {/* Only a new food is asked how it is kept track of. A known food keeps its kind. */}
+      {sheet.kind !== null && (
+        <SegmentedControl
+          options={KIND_OPTIONS}
+          selected={sheet.kind}
+          // Tapping the kind already picked keeps the amount.
+          onChange={(kind) => kind !== sheet.kind && setDraft((current) => pickKind(current, kind))}
+        />
+      )}
 
       <View style={stacked ? styles.amountStacked : styles.amount}>
         <Stepper
