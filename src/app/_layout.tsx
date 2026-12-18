@@ -54,6 +54,8 @@ function RootNavigator() {
         <Stack.Screen name="settings" options={sheet} />
         <Stack.Screen name="add-food" options={sheet} />
         <Stack.Screen name="add-item" options={sheet} />
+        {/* A shopping item's row: its "Edit item" sheet. */}
+        <Stack.Screen name="item" options={sheet} />
         {/* A food's Kitchen row: its purchases when it has several, and one purchase's sheet. */}
         <Stack.Screen name="purchases" options={sheet} />
         <Stack.Screen name="purchase" options={sheet} />

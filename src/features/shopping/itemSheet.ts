@@ -1,6 +1,7 @@
 /**
- * The Add to list sheet's rules (HW-19, design/components/ShoppingRow.md): what it
- * shows for what the person has typed and tapped so far, and what Save does.
+ * The Add to list and Edit item sheets' rules (HW-19, HW-65,
+ * design/components/ShoppingRow.md): what they show for what the person has typed and
+ * tapped so far, and what Save does.
  *
  * An amount is optional on the list. A new food starts with none, and Add amount
  * shows the edit sheet's kind and amount rows. A food the household knows fills in
@@ -8,12 +9,12 @@
  * is typed after, until Add amount is tapped. A staple never has an amount.
  */
 import type { Changes } from '@/data/changes';
-import type { HouseholdData, Ingredient } from '@/data/rows';
-import { type Kind, type UnitId, unitOf, unitsOfKind } from '@/data/units';
+import type { HouseholdData, Ingredient, ShoppingItem } from '@/data/rows';
+import { fromBase, type Kind, type UnitId, unitOf, unitsOfKind } from '@/data/units';
 import { type Amount, amountFor, NEW_FOOD_KIND } from '@/features/kitchen/sheetDraft';
 import { cleanName, findIngredient } from '@/features/kitchen/stock';
 
-import { addItem, listedItem } from './shoppingList';
+import { addItem, changeItem, listedItem, type NewItem } from './shoppingList';
 
 /** What the person has typed and tapped. */
 export type ItemDraft = {
@@ -54,6 +55,23 @@ export type ItemSheet = {
 
 /** Why Save did nothing. `already` names the item as it is listed. */
 export type ItemProblem = { kind: 'name' } | { kind: 'already'; name: string };
+
+/**
+ * Edit item opens on exactly what the row says (chosen 2026-12-18): Scallions with no
+ * amount shows Add amount, even when the household last bought 1 bunch, so saving
+ * without a change changes nothing.
+ */
+export function itemDraftFor(item: ShoppingItem): ItemDraft {
+  if (item.amount === null || item.unit === null) {
+    return { name: item.name, kind: null, amount: null, wantsAmount: false };
+  }
+  return {
+    name: item.name,
+    kind: unitOf(item.unit).kind,
+    amount: { quantity: fromBase(item.amount, item.unit), unit: item.unit },
+    wantsAmount: true,
+  };
+}
 
 /** What the sheet shows for the draft. Before the household has loaded, every name is new. */
 export function itemSheetFor(data: HouseholdData | undefined, draft: ItemDraft): ItemSheet {
@@ -103,14 +121,37 @@ export function itemFrom(
   if (sheet.name === '') {
     return { problem: { kind: 'name' } };
   }
-  const { amount } = sheet;
-  const entry = amount
-    ? { name: sheet.name, quantity: amount.quantity, unit: amount.unit, label: amount.label }
-    : { name: sheet.name };
-  const added = addItem(data, entry, newId, now);
-  if (added.already) {
-    const listed = listedItem(data, sheet.name);
+  return saveResult(data, sheet, addItem(data, entryOf(sheet), newId, now));
+}
+
+/** What Save does in Edit item: the changed item, or why nothing was changed. */
+export function editItemFrom(
+  data: HouseholdData,
+  sheet: ItemSheet,
+  item: ShoppingItem,
+): { changes: Changes } | { problem: ItemProblem } {
+  if (sheet.name === '') {
+    return { problem: { kind: 'name' } };
+  }
+  return saveResult(data, sheet, changeItem(data, item.id, entryOf(sheet)), item.id);
+}
+
+function entryOf({ name, amount }: ItemSheet): NewItem {
+  return amount
+    ? { name, quantity: amount.quantity, unit: amount.unit, label: amount.label }
+    : { name };
+}
+
+/** A food already on the list is named as it is listed there. */
+function saveResult(
+  data: HouseholdData,
+  sheet: ItemSheet,
+  saved: { changes: Changes; already: boolean },
+  exceptId?: string,
+): { changes: Changes } | { problem: ItemProblem } {
+  if (saved.already) {
+    const listed = listedItem(data, sheet.name, exceptId);
     return { problem: { kind: 'already', name: listed?.name ?? sheet.name } };
   }
-  return { changes: added.changes };
+  return { changes: saved.changes };
 }

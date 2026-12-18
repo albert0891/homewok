@@ -1,5 +1,5 @@
-import { AddItemSheet } from '@/features/shopping/AddItemSheet';
+import { ListItemSheet } from '@/features/shopping/ListItemSheet';
 
 export default function AddItemRoute() {
-  return <AddItemSheet />;
+  return <ListItemSheet />;
 }
