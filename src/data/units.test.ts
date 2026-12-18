@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { fromBase, NEW_FOOD_UNITS, toBase, unitOf, UNITS, unitsOfKind } from './units';
+import { fromBase, toBase, unitOf, UNITS, unitsOfKind } from './units';
 
 describe('units', () => {
   it('turns what a person types into grams, ml, or pieces', () => {
@@ -23,7 +23,7 @@ describe('units', () => {
 
   it('lists the units of one kind in the order the app offers them', () => {
     expect(unitsOfKind('weight').map((unit) => unit.id)).toEqual(['lb', 'oz']);
-    expect(unitsOfKind('volume').map((unit) => unit.id)).toEqual(['fl oz', 'cup', 'gal']);
+    expect(unitsOfKind('volume').map((unit) => unit.id)).toEqual(['gal', 'cup', 'fl oz']);
     expect(unitsOfKind('count').map((unit) => unit.id)).toEqual(['count']);
   });
 
@@ -37,11 +37,6 @@ describe('units', () => {
       expect(unit.chips.length).toBeGreaterThan(0);
       expect(unit.name.trim()).not.toBe('');
     }
-  });
-
-  it('offers a food bought for the first time a way to weigh it or count it', () => {
-    expect(NEW_FOOD_UNITS).toEqual(['lb', 'oz', 'count']);
-    expect(new Set(NEW_FOOD_UNITS.map((id) => unitOf(id).kind))).toEqual(new Set(['weight', 'count']));
   });
 });
 

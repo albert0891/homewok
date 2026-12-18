@@ -8,15 +8,16 @@ const HIT_SLOP = { top: 4, bottom: 4 };
 type Option<Value extends string> = { value: Value; label: string };
 
 type SegmentedControlProps<Value extends string> = {
-  /** Two or three of them. */
+  /** Two to four of them. */
   options: readonly Option<Value>[];
   selected: Value;
   onChange: (value: Value) => void;
 };
 
 /**
- * A row of two or three choices with one of them on: the unit and the storage place
- * in the edit sheet (design/components/SegmentedControl.md).
+ * A row of two to four choices with one of them on: how a new food is kept track of,
+ * the unit, and the storage place in the edit sheet
+ * (design/components/SegmentedControl.md).
  */
 export function SegmentedControl<Value extends string>({
   options,

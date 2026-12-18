@@ -11,6 +11,7 @@ import {
   EMPTY_DRAFT,
   editFrom,
   parsePrice,
+  pickKind,
   type Saved,
   sheetFor,
   stepped,
@@ -65,7 +66,8 @@ describe('sheetFor', () => {
     expect(sheetFor(kitchen, draft({ name: ' Pork  belly ' }), today)).toEqual({
       name: 'Pork belly',
       food: undefined,
-      units: ['lb', 'oz', 'count'],
+      kind: 'weight',
+      units: ['lb', 'oz'],
       quantity: 1,
       unit: 'lb',
       label: null,
@@ -104,7 +106,7 @@ describe('sheetFor', () => {
   it("offers only the units of the food's kind", () => {
     const sheet = sheetFor(kitchen, draft({ name: 'Milk' }), today);
 
-    expect(sheet).toMatchObject({ units: ['fl oz', 'cup', 'gal'], unit: 'gal', label: null });
+    expect(sheet).toMatchObject({ units: ['gal', 'cup', 'fl oz'], unit: 'gal', label: null });
     expect(sheet.quantity).toBeCloseTo(0.5, 10);
   });
 
@@ -139,9 +141,10 @@ describe('sheetFor', () => {
     ).toMatchObject({ storage: 'pantry', useBy: '2027-05-11' });
   });
 
-  it('offers a staple the units of a new food', () => {
+  it('offers a staple the choice of a new food, until HW-66 shows its level', () => {
     expect(sheetFor(kitchen, draft({ name: 'Soy sauce' }), today)).toMatchObject({
-      units: ['lb', 'oz', 'count'],
+      kind: 'weight',
+      units: ['lb', 'oz'],
       quantity: 1,
       unit: 'lb',
     });
@@ -160,6 +163,65 @@ describe('sheetFor', () => {
       food: undefined,
       unit: 'lb',
     });
+  });
+});
+
+describe('how a new food is kept track of', () => {
+  it('starts a new liquid at 1 gal, with gal, cup, and fl oz', () => {
+    expect(sheetFor(kitchen, draft({ name: 'Oat milk', kind: 'volume' }), today)).toMatchObject({
+      kind: 'volume',
+      units: ['gal', 'cup', 'fl oz'],
+      quantity: 1,
+      unit: 'gal',
+      label: null,
+    });
+  });
+
+  it('starts a new counted food at a plain 1, with no unit to choose and no word', () => {
+    expect(sheetFor(kitchen, draft({ name: 'Silken tofu', kind: 'count' }), today)).toMatchObject({
+      kind: 'count',
+      units: ['count'],
+      quantity: 1,
+      unit: 'count',
+      label: null,
+    });
+  });
+
+  it('starts the amount again at 1 of the first unit when the kind changes', () => {
+    const halfGallon = draft({
+      name: 'Oat milk',
+      kind: 'volume',
+      amount: { quantity: 0.5, unit: 'gal' },
+    });
+
+    expect(sheetFor(kitchen, pickKind(halfGallon, 'weight'), today)).toMatchObject({
+      kind: 'weight',
+      quantity: 1,
+      unit: 'lb',
+    });
+    // Back to Volume: the ½ gal set before is not brought back.
+    expect(
+      sheetFor(kitchen, pickKind(pickKind(halfGallon, 'weight'), 'volume'), today),
+    ).toMatchObject({ quantity: 1, unit: 'gal' });
+  });
+
+  it('keeps the storage, the date, and the price when the kind changes', () => {
+    const picked = draft({
+      name: 'Oat milk',
+      storage: 'pantry',
+      date: '2026-12-01',
+      price: '3.99',
+    });
+
+    expect(pickKind(picked, 'count')).toEqual({ ...picked, kind: 'count', amount: null });
+  });
+
+  it('shows no choice for a food the household knows, whatever was picked while typing', () => {
+    // Volume was picked while the name was still "Mil", a new food.
+    const sheet = sheetFor(kitchen, draft({ name: 'Milk', kind: 'count' }), today);
+
+    expect(sheet).toMatchObject({ kind: null, units: ['gal', 'cup', 'fl oz'], unit: 'gal' });
+    expect(sheet.quantity).toBeCloseTo(0.5, 10);
   });
 });
 
@@ -281,6 +343,25 @@ describe('addFrom', () => {
     ]);
   });
 
+  it('adds a new liquid and a new counted food as the Kitchen shows them', () => {
+    function kitchenAmount(fields: Partial<Draft>): string | undefined {
+      const after = applyChanges(
+        kitchen,
+        changesOf(addFrom(kitchen, sheetFor(kitchen, draft(fields), today), newIds)),
+      );
+      return kitchenSections(after, today)
+        .flatMap((section) => section.data)
+        .find((row) => row.name === fields.name)?.amount;
+    }
+
+    expect(
+      kitchenAmount({ name: 'Oat milk', kind: 'volume', amount: { quantity: 0.5, unit: 'gal' } }),
+    ).toBe('½ gal');
+    expect(
+      kitchenAmount({ name: 'Silken tofu', kind: 'count', amount: { quantity: 2, unit: 'count' } }),
+    ).toBe('2');
+  });
+
   it('says what is missing: a name, or a price it can read', () => {
     for (const name of ['', '   ']) {
       expect(addFrom(kitchen, sheetFor(kitchen, draft({ name }), today), newIds)).toEqual({
@@ -349,12 +430,14 @@ describe('editing a purchase', () => {
     expect(draftFor(groundPork, { ...pork, price_cents: 499 })).toEqual({
       name: 'Ground pork',
       amount: { quantity: expect.closeTo(1, 10), unit: 'lb' },
+      kind: null,
       storage: 'fridge',
       date: null,
       price: '4.99',
     });
     expect(opened(pork)).toMatchObject({
       food: groundPork,
+      kind: null,
       units: ['lb', 'oz'],
       unit: 'lb',
       storage: 'fridge',

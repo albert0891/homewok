@@ -29,24 +29,17 @@ type UnitShape = {
   chips: readonly number[];
 };
 
+/** Largest first within each kind, which is the order the unit control offers them. */
 export const UNITS = [
   { id: 'lb', kind: 'weight', size: 453.59237, word: 'lb', name: 'lb', step: 0.5, chips: [0.5, 1, 2] },
   { id: 'oz', kind: 'weight', size: 28.349523125, word: 'oz', name: 'oz', step: 2, chips: [4, 8, 12] },
-  { id: 'fl oz', kind: 'volume', size: 29.5735295625, word: 'fl oz', name: 'fl oz', step: 4, chips: [8, 16, 32] },
-  { id: 'cup', kind: 'volume', size: 236.5882365, word: 'cup', plural: 'cups', name: 'cup', step: 0.5, chips: [0.5, 1, 2] },
   { id: 'gal', kind: 'volume', size: 3785.411784, word: 'gal', name: 'gal', step: 0.5, chips: [0.5, 1, 2] },
+  { id: 'cup', kind: 'volume', size: 236.5882365, word: 'cup', plural: 'cups', name: 'cup', step: 0.5, chips: [0.5, 1, 2] },
+  { id: 'fl oz', kind: 'volume', size: 29.5735295625, word: 'fl oz', name: 'fl oz', step: 4, chips: [8, 16, 32] },
   { id: 'count', kind: 'count', size: 1, word: '', name: 'count', step: 1, chips: [0.5, 1, 2] },
 ] as const satisfies readonly UnitShape[];
 
 export type UnitId = (typeof UNITS)[number]['id'];
-
-/**
- * The units the edit sheet offers a food the household has not bought before: it can
- * be weighed or counted, the usual cases at the store. A food the household knows is
- * offered the units of its own kind instead, so a liquid such as milk gets fl oz,
- * cup, and gal once it is known.
- */
-export const NEW_FOOD_UNITS: readonly UnitId[] = ['lb', 'oz', 'count'];
 
 export type Unit = UnitShape & { id: UnitId };
 
