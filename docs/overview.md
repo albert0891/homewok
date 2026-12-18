@@ -1,12 +1,12 @@
 # Homewok Overview
 
-Last updated: 2026-12-15. Read this page first. It is the zoomed-out view: where the work is, what the parts of Homewok are, and where each milestone lands on them. The details live in the docs linked at the end. This page changes at each milestone sign-off, not with every card.
+Last updated: 2026-12-18. Read this page first. It is the zoomed-out view: where the work is, what the parts of Homewok are, and where each milestone lands on them. The details live in the docs linked at the end. This page changes at each milestone sign-off, not with every card.
 
 ## Where we are
 
 **Goal:** a personal iOS app for one household that keeps track of the kitchen and suggests tonight's dinner from it.
 
-**Now:** milestone 2, Kitchen by hand (epic `HW-5`). On 2026-12-18 offline and four extras left it so it can finish sooner (`HW-77`): its remaining cards wait for the user's review. Milestone 1, Login, is signed off (`HW-4`). Milestones 3 to 6 and the deploy step have their epics and draft cards.
+**Now:** between milestones 2 and 3. Every card of milestone 2, Kitchen by hand (epic `HW-5`), is Done since 2026-12-18, and CI passed on the last merged commit. Its review (`HW-78`, in `docs/dev-log.md`) found one step of the Definition of Done still open, the checks on the smallest and largest iPhones and in dark mode (`HW-79`), and after it come the git tag and the Jira release. Next is milestone 3, Quick add (`HW-6`), whose five draft cards wait in the backlog. Milestone 1, Login, is signed off (`HW-4`). Milestones 4 to 6 and the deploy step have their epics and draft cards.
 
 How many cards are left changes every day, so it lives in Jira, not here. Each card names it at its start and end, together with the done-when line it serves and the box on the map it touches (`CLAUDE.md`, Working With the User, rule 9).
 
@@ -51,7 +51,7 @@ flowchart TB
 
     subgraph homewok["Homewok"]
         app["iOS app<br/>Expo, React Native, TypeScript<br/>since M1"]
-        db[("Supabase<br/>Postgres, sign-in, file storage<br/>since M1")]
+        db[("Supabase<br/>sign-in since M1,<br/>the kitchen tables and<br/>apply_changes since M2")]
         ai["AI server<br/>Python, FastAPI<br/>M3 on the Mac,<br/>on AWS from Deploy"]
         jobs["Edge Function<br/>the daily message<br/>M5"]
     end
@@ -87,11 +87,11 @@ flowchart LR
     routes["app/<br/>routes: which<br/>screen is where"]
 
     subgraph features["features/"]
-        auth["auth<br/>sign-in, the session"]
-        kitchen["kitchen<br/>Kitchen list, edit sheet,<br/>stock, amount, date rules"]
-        shopping["shopping<br/>shopping list rules,<br/>the list and Add to list"]
         settings["settings<br/>the Settings sheet"]
+        auth["auth<br/>sign-in, the session"]
         sample["sample<br/>sample kitchen,<br/>development builds only"]
+        kitchen["kitchen<br/>Kitchen list, edit sheet,<br/>Used up, staples;<br/>stock, amount, date rules"]
+        shopping["shopping<br/>the list, Add to list,<br/>check off with Undo;<br/>shopping list rules"]
         quick["quick add, Recent chips<br/>M3"]
         tonight["Tonight and Recipes<br/>M4"]
         setup["setup, reminder settings<br/>M5"]
@@ -105,8 +105,16 @@ flowchart LR
     ai["AI server"]
 
     routes --> features
-    features --> data
+    routes -->|"the household<br/>under every screen"| data
+    routes --> ui
     features --> ui
+    settings -->|"Sign out"| auth
+    settings -->|"Developer part"| sample
+    sample -->|"the same rules<br/>as adding by hand"| kitchen
+    shopping -->|"stock rules,<br/>amount row"| kitchen
+    kitchen -->|"Add to list"| shopping
+    kitchen & shopping & sample --> data
+    data -->|"whose rows"| auth
     auth --> lib
     data --> lib
     lib --> db
@@ -118,7 +126,8 @@ flowchart LR
 
 - **`app/`** holds the routes: which screen sits where. Route files only do layout.
 - **`features/`** has one folder per feature, with its screens, state, and rules together (`CLAUDE.md`, Engineering Rules, rule 9). A rule is a function that returns Changes and saves nothing itself, so it can be tested on its own.
-- **`data/`** is the one way in and out: the rows and their `zod` checks, the units and storages as data, and the offline copy and queue that send each action to `apply_changes`.
+- **Between features:** the Kitchen and the Shopping list are two views of the same food, so their folders use each other. Shopping adds a checked-off item through the Kitchen's stock rules and reuses its amount row, and the Kitchen's Used up and a staple saved at Out offer Add to list through Shopping's list rules. The sample kitchen adds its rows through the Kitchen's rules, as a person adding by hand would, and Settings holds Sign out and the sample button. Quick add (milestone 3) and Cooked it (milestone 4) will need the same stock rules; where they should live before then is `HW-80`.
+- **`data/`** is the one way in and out: the rows and their `zod` checks, the units and storages as data, and the offline copy and queue that send each action to `apply_changes`. It asks `auth` who is signed in, so each account gets its own copy on the phone.
 - **`components/`** and **`theme/`** are the design system in code: the shared parts, and the tokens from `design/tokens.json`.
 - **`lib/`** holds the one Supabase client and the check of the values in `.env.local`.
 
@@ -129,8 +138,8 @@ Summaries of the done-when lines. The full lines are in `docs/spec.md` under Don
 | Milestone | Done when, in short | Epic | What it adds to the map |
 | --------- | ------------------- | ---- | ----------------------- |
 | 1 Login (signed off) | Sign in with Google, stay signed in after reopening the app, and sign out | `HW-4` | The iOS app, Supabase sign-in, and Google; `features/auth` and `features/settings` |
-| 2 Kitchen by hand (now) | Add, edit, use, and delete foods without any AI; a second account sees none of it; checking off a shopping item moves it to the Kitchen with Undo; the amount and date rules have tests | `HW-5` | Supabase's kitchen tables and `apply_changes`; `data/`, `features/kitchen`, `features/shopping`, and `features/sample` |
-| 3 Quick add | A typed list becomes rows in about 3 seconds; unreadable input fails clearly and keeps the text; the server refuses a request without a valid sign-in | `HW-6` | The AI server on the Mac, and Gemini; quick add in the app |
+| 2 Kitchen by hand (cards Done, sign-off open) | Add, edit, use, and delete foods without any AI; a second account sees none of it; checking off a shopping item moves it to the Kitchen with Undo; the amount and date rules have tests | `HW-5` | Supabase's kitchen tables and `apply_changes`; `data/`, `features/kitchen`, `features/shopping`, and `features/sample` |
+| 3 Quick add (next) | A typed list becomes rows in about 3 seconds; unreadable input fails clearly and keeps the text; the server refuses a request without a valid sign-in | `HW-6` | The AI server on the Mac, and Gemini; quick add in the app |
 | 4 Tonight | An idea uses a use-soon food when there is one and never a food to avoid, checked by code; Cooked it updates the Kitchen | `HW-7` | Tonight and Recipes in the app; the `recipes` and `events` tables |
 | – Deploy | Quick add works away from home Wi-Fi; a push that fails the checks deploys nothing; the Gemini key exists only on AWS | `HW-8` | The AI server moves from the Mac to AWS |
 | 5 Setup and notification | One message arrives at the chosen time, and none after Cooked it or Not cooking tonight | `HW-9` | The Edge Function and Apple push; setup in the app; the `settings` table |
@@ -150,6 +159,8 @@ Summaries of the done-when lines. The full lines are in `docs/spec.md` under Don
 - **Known unit:** lb, oz, fl oz, cup, gal, or count. Each is one line of data in `src/data/units.ts`, and the database refuses any other.
 - **Use soon:** a food whose date is close. The Kitchen marks it with a pill such as "Tomorrow", or with "Past date, check first". Code decides it (`src/features/kitchen/dates.ts`), never the AI.
 - **Used up and Used some:** how food is used by hand, with no amount asked. Used up removes the row's purchases and, once none of the food is left anywhere, offers to add it to the shopping list. Used some halves what is left and marks it with "~".
+- **Check off:** a tap on a shopping item's round check. The item leaves the list, and the food goes into the Kitchen with the item's amount, or its usual purchase when the item has none, and an estimated date. A staple goes back to Have instead.
+- **Toast and Undo:** the line above the tab bar that says what an action did, such as "Eggs moved to Kitchen", with Undo for about 5 seconds. Undo saves the exact reverse of the action's Changes.
 
 ### In the code
 

@@ -1,6 +1,6 @@
 # Homewok v1 Spec
 
-Last updated: 2026-11-24. Status: approved by the user on 2026-11-10. The changes listed at the end were approved on the days shown.
+Last updated: 2026-12-18. Status: approved by the user on 2026-11-10. The changes listed at the end were approved on the days shown.
 
 This is the scope of the first version: what we build, in what order, and how we know each step is done. The reasons and the detailed rules live in `docs/decisions.md`. The visual rules live in the Homewok design system: https://claude.ai/artifact/WCfXhKPjTHYSUJrDqFKe7k
 
