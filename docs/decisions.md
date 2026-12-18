@@ -1,6 +1,6 @@
 # Homewok Decisions
 
-Last updated: 2026-12-17. This records what has been decided and what is still open. The v1 scope is in `docs/spec.md`, and building started with milestone 1.
+Last updated: 2026-12-18. This records what has been decided and what is still open. The v1 scope is in `docs/spec.md`, and building started with milestone 1.
 
 ## Build Order
 
@@ -167,6 +167,11 @@ The code is in two languages, and each rule lives in only one of them (2026-11-1
 - The new batch takes the item's amount (or the last amount bought, or the typical pack size), and its use-by date is estimated. Staples go back to Have.
 - The reverse is one tap too: a food marked used up, or a staple marked Out, offers "Add to list".
 - The list's add and change forms reuse the edit sheet's amount row: the same `Stepper`, unit control, and one-tap amounts (2026-11-21, `HW-67`, for `HW-19` and `HW-65`). An amount stays optional on the list, so the form starts with Add amount, and a known food fills in its last amount.
+- **The whole Shopping tab (2026-12-18, `HW-70`):** drawn whole before its cards, in `design/components/ShoppingRow.md` and ten preview frames, and approved by the user. The user chose three cases before it was drawn:
+  - **Removing an item:** a destructive "Remove from list" text button at the bottom of the change sheet, which a row opens, in the place of the edit sheet's Delete purchase. No question first, since the toast offers Undo. Passed over: a swipe on the row, which nobody can see until they know it, and both, which is two paths to build and test.
+  - **A new food's kind:** the add form shows only the name and Add amount. Add amount shows Weight, Volume, and Count with the amount, as the edit sheet does. With no amount, checking the item off follows the rule already in `buyItem`: the food's usual purchase, or about one piece for a food nobody knows. Passed over: always asking the kind, which slows down a list meant to be quick, and never asking it, which would not reuse the edit sheet's amount row as `HW-67` decided.
+  - **A food already on the list:** Save shows "Eggs is already on the list." under the name and saves nothing, as a rename to a taken name does; the row opens to change its amount. Passed over: replacing the listed amount, which overwrites it unseen, and jumping to the listed item's sheet, which changes the screen under the person.
+  - Drawn along with them and approved: the amount at the right of a row, "Staple" for a staple, an "Add to list" button in the empty state, a "No amount" button to take an amount away again, a known staple's line "A staple. Checking it off sets it back to Have.", and no storage, spot, or date on the list's forms.
 
 ### Planned Dinner
 

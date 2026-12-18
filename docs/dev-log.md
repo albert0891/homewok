@@ -1,5 +1,11 @@
 # Dev Log
 
+## 2026-12-18
+
+- **The whole Shopping tab, designed (`HW-70`).** Design only, like `HW-67`. The design system's ShoppingRow card now draws ten frames: the list with a food of each kind (Ground pork, 1 lb; Oat milk, ½ gal; Eggs, 12; Soy sauce, a staple; Scallions, no amount), the empty state, a check-off with its toast, the add sheet for a new food before and after Add amount, a known food, a known staple, a food already on the list, the change sheet with Remove from list, and the toast after removing. `design/components/ShoppingRow.md` describes it, and `docs/decisions.md` (Shopping List) has the three cases the user chose before it was drawn. The user approved the frames as drawn.
+- A correction made while asking: the question about a food already on the list said Save would be disabled "as for a taken name", but the edit sheet keeps Save enabled and shows the line after Save. The design follows the edit sheet, and the user approved it.
+- `HW-18`, `HW-19`, and `HW-65` were updated to follow the design. Checked as a 375px page in headless Chrome, light theme. Not checked: dark mode and the largest text size, which the cards check once built.
+
 ## 2026-12-17
 
 - **Delete a purchase added by mistake (`HW-16`).** The edit sheet of a purchase has a red "Delete purchase" text button below Save. It asks first in an iOS action sheet with Delete purchase and Cancel, and Cancel keeps everything. Deleting a food's last purchase removes the food too, through `removeBatch` in `stock.ts`, which already had its tests. The add sheet shows no Delete.
