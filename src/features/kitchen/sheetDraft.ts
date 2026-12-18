@@ -1,7 +1,7 @@
 /**
  * The edit sheet's rules: what it shows for what the person has typed and tapped so
- * far, and what Save does. The same sheet adds a purchase (HW-12) and changes one
- * opened from its Kitchen row (HW-13).
+ * far, and what Save does. The same sheet adds a purchase (HW-12), changes one
+ * opened from its Kitchen row (HW-13), and changes a staple opened from its row (HW-17).
  *
  * A new food is asked how it is kept track of: Weight, Volume, Count, or Staple
  * (HW-64, HW-66). A staple has a level and an optional place instead of an amount, a
@@ -11,10 +11,11 @@
  * the last one added. The units and their one-tap amounts come from units.ts, and
  * the date estimates from storages.ts.
  */
-import type { Changes } from '@/data/changes';
+import { applyChanges, type Changes } from '@/data/changes';
 import type { Batch, HouseholdData, Ingredient, StapleStatus } from '@/data/rows';
 import { DEFAULT_STORAGE, type StorageId } from '@/data/storages';
 import { fromBase, type Kind, type UnitId, unitOf, unitsOfKind } from '@/data/units';
+import { listedItem } from '@/features/shopping/shoppingList';
 
 import { nudge } from './amounts';
 import { type Day, estimateUseBy } from './dates';
@@ -304,13 +305,7 @@ export function sheetFor(
   const base = { name, food, kind: known || editing ? null : tracking };
 
   if (tracking === 'level') {
-    return {
-      ...base,
-      tracking,
-      level: draft.level ?? food?.status ?? NEW_STAPLE_LEVEL,
-      // A staple's place starts empty: a food's default Fridge is not carried over.
-      storage: draft.storage === NO_PLACE ? null : (draft.storage ?? food?.usual_storage ?? null),
-    };
+    return { ...base, ...stapleFields(draft, food) };
   }
 
   const units = unitsOfKind(tracking).map((unit) => unit.id);
@@ -336,6 +331,31 @@ export function sheetFor(
     spot: spotFor(draft.spot ?? startSpot, spots),
     spots,
   };
+}
+
+/** A staple's level and place: as picked, else as the staple has them, else Have and none. */
+function stapleFields(
+  draft: Draft,
+  food: Ingredient | undefined,
+): Pick<StapleSheet, 'tracking' | 'level' | 'storage'> {
+  return {
+    tracking: 'level',
+    level: draft.level ?? food?.status ?? NEW_STAPLE_LEVEL,
+    // A staple's place starts empty: a food's default Fridge is not carried over.
+    storage: draft.storage === NO_PLACE ? null : (draft.storage ?? food?.usual_storage ?? null),
+  };
+}
+
+/**
+ * What the sheet shows for a staple opened from its Kitchen row, "Edit staple" (HW-17).
+ * It is always that staple, whatever the name field says, since that field renames it.
+ */
+export function stapleSheetFor(
+  data: HouseholdData | undefined,
+  draft: Draft,
+  staple: Ingredient,
+): StapleSheet {
+  return { name: cleanName(draft.name), food: staple, kind: null, ...stapleFields(draft, staple) };
 }
 
 /** One tap on the stepper. Less never makes the amount bigger, even from below one step. */
@@ -388,6 +408,53 @@ export function addFrom(
   return { changes: addPurchase(data, purchase, newIds) };
 }
 
+/** The problem to show for a rename that renameFood refused. */
+function renameProblem(refused: { problem: 'empty' } | { problem: 'taken'; name: string }): Problem {
+  return refused.problem === 'taken' ? { kind: 'taken', name: refused.name } : { kind: 'name' };
+}
+
+/**
+ * What Save does in "Edit staple": the staple's name, level, and place, in one action.
+ * A name another food has stops all three, so nothing changes.
+ */
+export function editStapleFrom(data: HouseholdData, sheet: StapleSheet, stapleId: string): Saved {
+  const renamed = renameFood(data, stapleId, sheet.name);
+  if ('problem' in renamed) {
+    return { problem: renameProblem(renamed) };
+  }
+  const staple = data.ingredients.find((row) => row.id === stapleId);
+  if (!staple) {
+    return { changes: {} };
+  }
+  return {
+    changes: {
+      ...renamed.changes,
+      ingredients: [{ ...staple, name: sheet.name, status: sheet.level, usual_storage: sheet.storage }],
+    },
+  };
+}
+
+/**
+ * After a save, which food to offer to put on the shopping list, with the household as
+ * it is after the save: a staple saved at Out, every time, from either sheet, unless it
+ * is on the list already (HW-17). Null when there is nothing to ask.
+ */
+export function listOffer(
+  data: HouseholdData,
+  sheet: Sheet,
+  changes: Changes,
+): { data: HouseholdData; ingredientId: string } | null {
+  if (sheet.tracking !== 'level' || sheet.level !== 'out') {
+    return null;
+  }
+  const after = applyChanges(data, changes);
+  const staple = findIngredient(after, sheet.name);
+  if (!staple || listedItem(after, staple.name)) {
+    return null;
+  }
+  return { data: after, ingredientId: staple.id };
+}
+
 /**
  * What Save does when changing a purchase: the purchase's new fields and the food's
  * name, in one action. A name another food has stops both, so nothing changes. The
@@ -405,10 +472,7 @@ export function editFrom(data: HouseholdData, sheet: Sheet, editing: Batch): Sav
   const renamed = renameFood(data, editing.ingredient_id, purchase.name);
   if ('problem' in renamed) {
     // An empty name was caught above, so this is a name another food has.
-    return {
-      problem:
-        renamed.problem === 'taken' ? { kind: 'taken', name: renamed.name } : { kind: 'name' },
-    };
+    return { problem: renameProblem(renamed) };
   }
   return { changes: { ...renamed.changes, ...editBatch(data, editing.id, purchase) } };
 }

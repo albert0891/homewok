@@ -1,16 +1,15 @@
-import * as Crypto from 'expo-crypto';
 import { useNavigation, useRouter } from 'expo-router';
 import { useEffect, useRef } from 'react';
-import { Alert, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { Button } from '@/components/Button';
 import type { Changes } from '@/data/changes';
 import type { HouseholdData } from '@/data/rows';
 import { useHousehold, useSaveChanges } from '@/data/household';
 import { type StorageId, storageOf } from '@/data/storages';
-import { addFoodToList } from '@/features/shopping/shoppingList';
 import { space, STACKED_TEXT_SCALE, type, useColors } from '@/theme/theme';
 
+import { askToList } from './askToList';
 import { markRowUsed, type RowUse } from './usedFood';
 
 type UsedActionsProps = {
@@ -22,7 +21,7 @@ type UsedActionsProps = {
 };
 
 /** What happens once the sheet has closed. */
-type Pending = { changes: Changes; askToList: boolean; data: HouseholdData; name: string };
+type Pending = { changes: Changes; askToList: boolean; data: HouseholdData };
 
 /**
  * The line saying what a Kitchen row holds, "In the fridge" or "In the fridge,
@@ -53,7 +52,7 @@ export function UsedActions({ ingredientId, storage, onUsed }: UsedActionsProps)
       }
       save(used.changes);
       if (used.askToList) {
-        askToList(used.data, used.name, ingredientId, save);
+        askToList(used.data, ingredientId, save);
       }
     },
     [save, ingredientId],
@@ -73,7 +72,7 @@ export function UsedActions({ ingredientId, storage, onUsed }: UsedActionsProps)
     if (!data || !food || pending.current || !navigation.isFocused()) {
       return;
     }
-    pending.current = { ...markRowUsed(data, ingredientId, storage, how), data, name: food.name };
+    pending.current = { ...markRowUsed(data, ingredientId, storage, how), data };
     onUsed?.();
     router.back();
   }
@@ -94,24 +93,6 @@ export function UsedActions({ ingredientId, storage, onUsed }: UsedActionsProps)
       </View>
     </>
   );
-}
-
-/** "Add Milk to the shopping list?", with the last amount bought. Not now adds nothing. */
-function askToList(
-  data: HouseholdData,
-  name: string,
-  ingredientId: string,
-  save: (changes: Changes) => void,
-) {
-  Alert.alert(`Add ${name} to the shopping list?`, undefined, [
-    { text: 'Not now', style: 'cancel' },
-    {
-      text: 'Add to list',
-      isPreferred: true,
-      onPress: () =>
-        save(addFoodToList(data, ingredientId, Crypto.randomUUID(), new Date().toISOString()).changes),
-    },
-  ]);
 }
 
 const styles = StyleSheet.create({

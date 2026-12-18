@@ -19,6 +19,7 @@ import { SegmentedControl } from '@/components/SegmentedControl';
 import { TextField } from '@/components/TextField';
 import { Title } from '@/components/Title';
 import type { Changes } from '@/data/changes';
+import type { HouseholdData } from '@/data/rows';
 import { useHousehold, useSaveChanges } from '@/data/household';
 import { type StorageId, STORAGES } from '@/data/storages';
 import type { UnitId } from '@/data/units';
@@ -33,14 +34,18 @@ import {
   draftFor,
   EMPTY_DRAFT,
   editFrom,
+  editStapleFrom,
+  listOffer,
   NO_PLACE,
   pickKind,
   pickStorage as pickFoodStorage,
   type Problem,
   sheetFor,
+  stapleSheetFor,
   type Tracking,
 } from './sheetDraft';
-import { removeBatch } from './stock';
+import { askToList } from './askToList';
+import { removeBatch, removeFood } from './stock';
 import { UsedActions } from './UsedActions';
 import { useToday } from './useToday';
 
@@ -68,6 +73,26 @@ const LEVEL_OPTIONS = (['have', 'low', 'out'] as const).map((level) => ({
   label: STATUS_LABELS[level],
 }));
 
+/** The sheet's title: adding with the +, or a food's or a staple's Kitchen row. */
+const SHEET_TITLES = { add: 'Add food', food: 'Edit food', staple: 'Edit staple' } as const;
+
+/** What the sheet says when the row it was opened on is gone. */
+const GONE_TEXT = {
+  food: 'This purchase isn’t in the kitchen any more.',
+  staple: 'This staple isn’t in the kitchen any more.',
+} as const;
+
+/** The Delete button's words, as its action sheet says them too. */
+const DELETE_LABELS = { food: 'Delete purchase', staple: 'Delete staple' } as const;
+
+/** What the sheet was opened on: nothing (the +), a purchase, or a staple. */
+function openedOn({ batchId, stapleId }: EditSheetProps): keyof typeof SHEET_TITLES {
+  if (stapleId !== undefined) {
+    return 'staple';
+  }
+  return batchId === undefined ? 'add' : 'food';
+}
+
 /** What the sheet says under a field when Save cannot go through. */
 const PROBLEM_TEXT = {
   name: 'Type the food’s name first.',
@@ -82,19 +107,31 @@ function problemText(problem: Problem): string {
 }
 
 type EditSheetProps = {
-  /** The purchase to change. Without one, the sheet adds a food. */
+  /** The purchase to change. */
   batchId?: string;
+  /** The staple to change. With neither, the sheet adds a food. */
+  stapleId?: string;
+};
+
+/** What waits until the sheet has closed. */
+type Pending = {
+  /** A confirmed Delete, sent then (see below). */
+  deletion?: Changes;
+  /** The food to offer to put on the shopping list, and the household after the save. */
+  offer?: { data: HouseholdData; ingredientId: string };
 };
 
 /**
  * The edit sheet (design/components/BottomSheet.md). The + opens it empty to add a
- * food (HW-12), and a Kitchen row opens it on one purchase to change it (HW-13). It
+ * food (HW-12), a food's Kitchen row opens it on one purchase to change it (HW-13),
+ * and a staple's row opens it as "Edit staple" (HW-17). It
  * runs on the phone with no AI call. What it shows is worked out in sheetDraft.ts, and
  * Save goes through the same queue as every change: the Kitchen shows it at once, and
  * a save the database refuses is undone with an alert. A purchase that is the only one
- * in its Kitchen row also offers Used some and Used up (HW-15).
+ * in its Kitchen row also offers Used some and Used up (HW-15). A staple saved at Out
+ * asks whether to put it on the shopping list.
  */
-export function EditSheet({ batchId }: EditSheetProps) {
+export function EditSheet({ batchId, stapleId }: EditSheetProps) {
   const colors = useColors();
   const scheme = useColorScheme();
   const router = useRouter();
@@ -103,7 +140,14 @@ export function EditSheet({ batchId }: EditSheetProps) {
   const today = useToday();
   const editing =
     batchId === undefined ? undefined : data?.batches.find((row) => row.id === batchId);
+  const staple =
+    stapleId === undefined
+      ? undefined
+      : data?.ingredients.find((row) => row.id === stapleId && row.tracking === 'level');
   const [draft, setDraft] = useState<Draft>(() => {
+    if (staple) {
+      return { ...EMPTY_DRAFT, name: staple.name };
+    }
     const food = data?.ingredients.find((row) => row.id === editing?.ingredient_id);
     return editing && food ? draftFor(food, editing) : EMPTY_DRAFT;
   });
@@ -113,22 +157,30 @@ export function EditSheet({ batchId }: EditSheetProps) {
   const priceField = useRef<TextInputInstance>(null);
   // Once Save has gone through, a second tap while the sheet closes saves nothing more.
   const saved = useRef(false);
-  // A confirmed Delete waits here until the sheet has closed (see below).
-  const deletion = useRef<Changes | null>(null);
+  const pending = useRef<Pending>({});
 
   // Delete is sent once the sheet is gone. Sent at once, the purchase would leave the
   // data while the sheet is still sliding down, and the sheet would show "isn't in the
-  // kitchen any more" on its way out. This way the row goes as the sheet closes.
+  // kitchen any more" on its way out. This way the row goes as the sheet closes. The
+  // question about the shopping list waits too, since iOS cannot show an alert over a
+  // sheet that is closing.
   useEffect(
     () => () => {
-      if (deletion.current) {
-        save(deletion.current);
+      const { deletion, offer } = pending.current;
+      if (deletion) {
+        save(deletion);
+      }
+      if (offer) {
+        askToList(offer.data, offer.ingredientId, save);
       }
     },
     [save],
   );
 
-  const sheet = sheetFor(data, draft, today, editing);
+  const sheet = staple
+    ? stapleSheetFor(data, draft, staple)
+    : sheetFor(data, draft, today, editing);
+  const opened = openedOn({ batchId, stapleId });
   const isStaple = sheet.tracking === 'level';
   // Used some and Used up act on a whole Kitchen row. A row with one purchase opens
   // this sheet, so they are here. A row with several opens their list first, where
@@ -148,15 +200,13 @@ export function EditSheet({ batchId }: EditSheetProps) {
     setSpotField({ key: spotField.key + 1, start: startSpot });
   }
 
-  // The purchase was removed while the sheet was on its way, for example by a save
-  // that the database refused and the app undid.
-  if (batchId !== undefined && !editing) {
+  // The purchase or staple was removed while the sheet was on its way, for example by
+  // a save that the database refused and the app undid.
+  if (opened !== 'add' && !editing && !staple) {
     return (
       <View style={styles.sheet}>
-        <Title size="title2">Edit food</Title>
-        <Text style={[type.body, { color: colors.ink }]}>
-          This purchase isn’t in the kitchen any more.
-        </Text>
+        <Title size="title2">{SHEET_TITLES[opened]}</Title>
+        <Text style={[type.body, { color: colors.ink }]}>{GONE_TEXT[opened]}</Text>
       </View>
     );
   }
@@ -204,9 +254,7 @@ export function EditSheet({ batchId }: EditSheetProps) {
       Alert.alert('The kitchen hasn’t loaded yet', 'Try again in a moment.');
       return;
     }
-    const result = editing
-      ? editFrom(data, sheet, editing)
-      : addFrom(data, sheet, { ingredient: Crypto.randomUUID(), batch: Crypto.randomUUID() });
+    const result = saveResult(data);
     if ('problem' in result) {
       setProblem(result.problem);
       (result.problem.kind === 'price' ? priceField : nameField).current?.focus();
@@ -214,17 +262,38 @@ export function EditSheet({ batchId }: EditSheetProps) {
     }
     saved.current = true;
     save(result.changes);
+    pending.current.offer = listOffer(data, sheet, result.changes) ?? undefined;
     router.back();
   }
 
+  function saveResult(loaded: HouseholdData) {
+    if (staple && sheet.tracking === 'level') {
+      return editStapleFrom(loaded, sheet, staple.id);
+    }
+    if (editing) {
+      return editFrom(loaded, sheet, editing);
+    }
+    return addFrom(loaded, sheet, { ingredient: Crypto.randomUUID(), batch: Crypto.randomUUID() });
+  }
+
   function handleDelete() {
-    if (saved.current || !data || !editing) {
+    if (saved.current || !data || opened === 'add') {
+      return;
+    }
+    // When it is the food's last purchase, the food goes too (stock.ts). A staple on
+    // the shopping list stays there as a plain name, as a deleted food's does.
+    let deletion: Changes;
+    if (staple) {
+      deletion = removeFood(staple.id);
+    } else if (editing) {
+      deletion = removeBatch(data, editing.id);
+    } else {
       return;
     }
     // iOS asks first in an action sheet, and Cancel keeps everything (Button.md).
     ActionSheetIOS.showActionSheetWithOptions(
       {
-        options: ['Delete purchase', 'Cancel'],
+        options: [DELETE_LABELS[opened], 'Cancel'],
         destructiveButtonIndex: 0,
         cancelButtonIndex: 1,
       },
@@ -233,8 +302,7 @@ export function EditSheet({ batchId }: EditSheetProps) {
           return;
         }
         saved.current = true;
-        // When it is the food's last purchase, the food goes too (stock.ts).
-        deletion.current = removeBatch(data, editing.id);
+        pending.current.deletion = deletion;
         router.back();
       },
     );
@@ -247,7 +315,7 @@ export function EditSheet({ batchId }: EditSheetProps) {
       keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets
       alwaysBounceVertical={false}>
-      <Title size="title2">{editing ? 'Edit food' : 'Add food'}</Title>
+      <Title size="title2">{SHEET_TITLES[opened]}</Title>
 
       <TextField
         ref={nameField}
@@ -261,7 +329,7 @@ export function EditSheet({ batchId }: EditSheetProps) {
         placeholder="Food name"
         accessibilityLabel="Food name"
         // A food being changed is opened for its amount or date more often than its name.
-        autoFocus={!editing}
+        autoFocus={!editing && !staple}
         autoCapitalize="sentences"
         // Food names come in any language, and autocorrect would change some of them.
         autoCorrect={false}
@@ -403,8 +471,10 @@ export function EditSheet({ batchId }: EditSheetProps) {
 
       <Button variant="primary" label="Save" onPress={handleSave} />
 
-      {/* Only a purchase that is already in the kitchen can be deleted. */}
-      {editing && <Button variant="destructive" label="Delete purchase" onPress={handleDelete} />}
+      {/* Only a purchase or a staple that is already in the kitchen can be deleted. */}
+      {opened !== 'add' && (
+        <Button variant="destructive" label={DELETE_LABELS[opened]} onPress={handleDelete} />
+      )}
     </ScrollView>
   );
 }

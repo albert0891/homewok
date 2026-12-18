@@ -1,4 +1,4 @@
-import { applyChanges } from '@/data/changes';
+import { applyChanges, type Changes } from '@/data/changes';
 import type { Batch, HouseholdData } from '@/data/rows';
 import { batch, household, id, ingredient, item, staple } from '@/data/testRows';
 import { toBase } from '@/data/units';
@@ -10,6 +10,8 @@ import {
   draftFor,
   EMPTY_DRAFT,
   editFrom,
+  editStapleFrom,
+  listOffer,
   NO_PLACE,
   parsePrice,
   pickKind,
@@ -19,6 +21,7 @@ import {
   pickStorage,
   sheetFor,
   spotsIn,
+  stapleSheetFor,
   stepped,
 } from './sheetDraft';
 
@@ -443,7 +446,7 @@ describe('addFrom', () => {
   });
 
   it('adds a new liquid and a new counted food as the Kitchen shows them', () => {
-    function kitchenAmount(fields: Partial<Draft>): string | undefined {
+    function kitchenAmount(fields: Partial<Draft>): string | null | undefined {
       const after = applyChanges(
         kitchen,
         changesOf(addFrom(kitchen, sheetFor(kitchen, draft(fields), today), newIds)),
@@ -531,6 +534,128 @@ describe('addFrom', () => {
   });
 });
 
+describe('editing a staple', () => {
+  // The sample kitchen's Soy sauce is Low, with no place.
+  const soySauce = staple({ id: id(5), name: 'Soy sauce', status: 'low' });
+  const sesameOil = staple({ id: id(6), name: 'Sesame oil', status: 'out', usual_storage: 'pantry' });
+  const pantry = household({ ingredients: [eggs, soySauce, sesameOil] });
+
+  function saved(sheetDraft: Partial<Draft>, opened = soySauce, data = pantry): Saved {
+    return editStapleFrom(data, stapleSheetFor(data, draft(sheetDraft), opened), opened.id);
+  }
+
+  it('opens with its name, level, and place, and no kind to choose', () => {
+    expect(stapleSheetFor(pantry, draft({ name: 'Soy sauce' }), soySauce)).toEqual({
+      name: 'Soy sauce',
+      food: soySauce,
+      tracking: 'level',
+      kind: null,
+      level: 'low',
+      storage: null,
+    });
+    expect(stapleSheetFor(pantry, draft({ name: 'Sesame oil' }), sesameOil)).toMatchObject({
+      level: 'out',
+      storage: 'pantry',
+    });
+  });
+
+  it('stays the same staple while its name is changed, even to an empty name', () => {
+    expect(stapleSheetFor(pantry, draft({ name: 'Eggs' }), soySauce).food).toBe(soySauce);
+    expect(stapleSheetFor(pantry, draft({ name: '' }), soySauce)).toMatchObject({
+      tracking: 'level',
+      level: 'low',
+    });
+  });
+
+  it('saves the level and the place picked, and stays a staple', () => {
+    const result = saved({ name: 'Soy sauce', level: 'out', storage: 'pantry' });
+
+    expect(result).toEqual({
+      changes: {
+        ingredients: [{ ...soySauce, status: 'out', usual_storage: 'pantry' }],
+        items: [],
+      },
+    });
+    expect(kitchenSections(applyChanges(pantry, (result as { changes: Changes }).changes), today)).toEqual([
+      expect.objectContaining({
+        id: 'staples',
+        data: expect.arrayContaining([expect.objectContaining({ name: 'Soy sauce', meta: 'Pantry', level: 'Out' })]),
+      }),
+    ]);
+  });
+
+  it('clears the place when the picked one is tapped again', () => {
+    expect(saved({ name: 'Sesame oil', storage: NO_PLACE }, sesameOil)).toEqual({
+      changes: { ingredients: [{ ...sesameOil, usual_storage: null }], items: [] },
+    });
+  });
+
+  it('renames it, and its item on the shopping list too', () => {
+    const listed = household({
+      ingredients: [soySauce],
+      items: [item({ id: id(201), ingredient_id: soySauce.id, name: 'Soy sauce' })],
+    });
+
+    expect(saved({ name: '  Light soy sauce ' }, soySauce, listed)).toEqual({
+      changes: {
+        ingredients: [{ ...soySauce, name: 'Light soy sauce' }],
+        items: [item({ id: id(201), ingredient_id: soySauce.id, name: 'Light soy sauce' })],
+      },
+    });
+  });
+
+  it('refuses an empty name, or a name another food has', () => {
+    expect(saved({ name: ' ' })).toEqual({ problem: { kind: 'name' } });
+    expect(saved({ name: 'eggs' })).toEqual({ problem: { kind: 'taken', name: 'Eggs' } });
+  });
+});
+
+describe('listOffer', () => {
+  const soySauce = staple({ id: id(5), name: 'Soy sauce', status: 'low' });
+  const pantry = household({ ingredients: [eggs, soySauce] });
+
+  function offerAfter(data: HouseholdData, sheet: Sheet, result: Saved) {
+    if ('problem' in result) {
+      throw new Error('The save was refused');
+    }
+    return listOffer(data, sheet, result.changes);
+  }
+
+  it('offers the shopping list after a staple is saved at Out', () => {
+    const sheet = stapleSheetFor(pantry, draft({ name: 'Soy sauce', level: 'out' }), soySauce);
+    const offer = offerAfter(pantry, sheet, editStapleFrom(pantry, sheet, soySauce.id));
+
+    expect(offer?.ingredientId).toBe(soySauce.id);
+    expect(offer?.data.ingredients).toContainEqual({ ...soySauce, status: 'out' });
+  });
+
+  it('offers it again for a staple that was already Out, when only its place changes', () => {
+    const out = household({ ingredients: [{ ...soySauce, status: 'out' }] });
+    const sheet = stapleSheetFor(out, draft({ name: 'Soy sauce', storage: 'pantry' }), out.ingredients[0]);
+
+    expect(offerAfter(out, sheet, editStapleFrom(out, sheet, soySauce.id))?.ingredientId).toBe(soySauce.id);
+  });
+
+  it('offers it for a new staple added at Out with the +, with its new id', () => {
+    const sheet = sheetFor(pantry, draft({ name: 'Doubanjiang', kind: 'level', level: 'out' }), today);
+    const offer = offerAfter(pantry, sheet, addFrom(pantry, sheet, { ingredient: id(9), batch: id(109) }));
+
+    expect(offer?.ingredientId).toBe(id(9));
+  });
+
+  it('offers nothing for Have or Low, for a food, or for a staple already on the list', () => {
+    const low = stapleSheetFor(pantry, draft({ name: 'Soy sauce', level: 'low' }), soySauce);
+    expect(offerAfter(pantry, low, editStapleFrom(pantry, low, soySauce.id))).toBeNull();
+
+    const food = sheetFor(pantry, draft({ name: 'Eggs' }), today);
+    expect(offerAfter(pantry, food, addFrom(pantry, food, { ingredient: id(9), batch: id(109) }))).toBeNull();
+
+    const listed = household({ ingredients: [soySauce], items: [item({ ingredient_id: soySauce.id, name: 'Soy sauce' })] });
+    const out = stapleSheetFor(listed, draft({ name: 'Soy sauce', level: 'out' }), soySauce);
+    expect(offerAfter(listed, out, editStapleFrom(listed, out, soySauce.id))).toBeNull();
+  });
+});
+
 describe('editing a purchase', () => {
   const pork = batch({
     id: id(101),
@@ -577,7 +702,7 @@ describe('editing a purchase', () => {
     return applyChanges(data, changesOf(editFrom(data, opened(row, fields), row)));
   }
 
-  function kitchenAmount(after: HouseholdData, name: string): string | undefined {
+  function kitchenAmount(after: HouseholdData, name: string): string | null | undefined {
     return kitchenSections(after, today)
       .flatMap((section) => section.data)
       .find((row) => row.name === name)?.amount;

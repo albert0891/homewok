@@ -100,7 +100,7 @@ describe('loadSampleKitchen', () => {
 
     const staples = kitchenSections(after, today).find((section) => section.id === 'staples');
     expect(staples?.data.length).toBeGreaterThan(STARTER_STAPLES.length);
-    expect(staples?.data.map((row) => row.amount)).toEqual(
+    expect(staples?.data.map((row) => row.level ?? row.amount)).toEqual(
       expect.arrayContaining(['Have', 'Low', 'Out']),
     );
   });
