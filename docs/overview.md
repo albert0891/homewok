@@ -6,7 +6,7 @@ Last updated: 2026-12-15. Read this page first. It is the zoomed-out view: where
 
 **Goal:** a personal iOS app for one household that keeps track of the kitchen and suggests tonight's dinner from it.
 
-**Now:** milestone 2, Kitchen by hand (epic `HW-5`). Milestone 1, Login, is signed off (`HW-4`). Milestones 3 to 6 and the deploy step have their epics and draft cards.
+**Now:** milestone 2, Kitchen by hand (epic `HW-5`). On 2026-12-18 offline and four extras left it so it can finish sooner (`HW-77`): its remaining cards wait for the user's review. Milestone 1, Login, is signed off (`HW-4`). Milestones 3 to 6 and the deploy step have their epics and draft cards.
 
 How many cards are left changes every day, so it lives in Jira, not here. Each card names it at its start and end, together with the done-when line it serves and the box on the map it touches (`CLAUDE.md`, Working With the User, rule 9).
 
@@ -155,7 +155,7 @@ Summaries of the done-when lines. The full lines are in `docs/spec.md` under Don
 
 - **Changes:** what one action does: the rows to save and the ids to remove.
 - **`apply_changes`:** the database function that saves one action's Changes, all or nothing. Every save goes through it.
-- **Offline copy and queue:** the household's rows kept on the phone, and the actions waiting to be sent, in order, once the phone is online.
+- **Offline copy and queue:** the household's rows kept on the phone, and the actions waiting to be sent, in order, once the phone is online. Built in milestone 2, but offline is not a goal of v1: without a connection the app is for looking.
 - **Row-level security:** rules inside the database that let each person read and write only their own household's rows.
 
 ### In the work

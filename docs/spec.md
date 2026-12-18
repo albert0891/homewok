@@ -112,6 +112,7 @@ The five doodles in `design/doodles/` cover the login shelf and the empty state 
 Decided since the spec was approved:
 
 - Offline (2026-11-12): TanStack Query keeps a copy of the lists on the phone and queues edits. The reasons are in `docs/decisions.md`.
+- Offline is not in v1's milestones (2026-12-18, `HW-77`): without a connection the app is for looking at the last copy. The copy and the queue that already exist stay, but nothing more is built or checked for offline in v1. `HW-20` (offline use) and `HW-26` (the 30-second offline start) wait in the backlog with no epic, and so do four extras taken out of milestone 2 to finish it sooner: search and place filters (`HW-61`), typing an exact amount (`HW-63`), the last spot on a check-off (`HW-76`), and a name that breaks at XXXL text (`HW-62`).
 - AI server (2026-11-16): every AI call goes through a Python FastAPI server instead of Edge Functions, and the app keeps reading and writing Supabase directly. It runs on the Mac until the new deploy step moves it to AWS. Gemini stays.
 - Sign-off (2026-11-16): acceptance checks are agreed before the code and kept in Jira, only the user moves work to Done, and CI runs the checks on every pull request.
 - Pull requests (2026-11-16): Claude commits on a branch and opens a pull request, and the user reviews and merges it.
