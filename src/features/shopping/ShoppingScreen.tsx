@@ -15,13 +15,14 @@ import {
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
 import { Screen } from '@/components/Screen';
-import { Toast, type ToastMessage } from '@/components/Toast';
+import { Toast } from '@/components/Toast';
 import { useOpenSheet } from '@/components/useOpenSheet';
 import { undoChanges } from '@/data/changes';
 import { type Household, useHousehold, useSaveChanges } from '@/data/household';
 import { toDay } from '@/features/kitchen/dates';
 import { radius, size, space, STACKED_TEXT_SCALE, type, useColors } from '@/theme/theme';
 
+import { hideListToast, showListToast, useListToast } from './listToast';
 import { buyItem, type ShoppingRow, shoppingRows } from './shoppingList';
 
 /** The round check's size, from the design system's ShoppingRow. */
@@ -39,17 +40,22 @@ type AddAction = { label: string; onPress: () => void };
  * The Shopping tab (design/components/ShoppingRow.md): one inset group of rows, in the
  * order things were added. Which rows there are, and what each says, is decided in
  * shoppingList.ts. Tapping a check moves the item into the Kitchen, with a toast that
- * can undo it (HW-18). The rest of the row is for HW-65's change sheet.
+ * can undo it (HW-18). Tapping the rest of the row opens its Edit item sheet (HW-65).
  */
 export function ShoppingScreen() {
   const household = useHousehold();
   const openSheet = useOpenSheet();
   const checkOff = useCheckOff(household);
+  const shown = useListToast();
   const { data } = household;
   const rows = useMemo(() => (data ? shoppingRows(data) : []), [data]);
   // The + in the title row and the empty list's button both open the add sheet.
   const addItem = { label: 'Add to list', onPress: () => openSheet('/add-item') };
-  const toast = <Toast toast={checkOff.toast} onHide={checkOff.hideToast} />;
+  const openItem = useCallback(
+    (itemId: string) => openSheet('/item', { item: itemId }),
+    [openSheet],
+  );
+  const toast = <Toast toast={shown} onHide={hideListToast} />;
 
   // With nothing to list, the screen is laid out like the other tabs' empty states.
   // The last item checked off empties the list, and its toast stays over the empty state.
@@ -70,7 +76,8 @@ export function ShoppingScreen() {
             row={item}
             first={index === 0}
             last={index === rows.length - 1}
-            onCheck={checkOff.buy}
+            onCheck={checkOff}
+            onOpen={openItem}
           />
         )}
         ItemSeparatorComponent={Divider}
@@ -86,14 +93,11 @@ export function ShoppingScreen() {
 /**
  * Checking items off, and the toast that says so. Each check-off is one save: the
  * purchase and the item's removal together. Undo saves the reverse of exactly that.
- * A new check-off replaces the toast, so Undo always takes back the latest one, and
+ * A new toast replaces the old one, so Undo always takes back the latest action, and
  * leaving the tab hides it.
  */
 function useCheckOff({ data }: Household) {
   const save = useSaveChanges();
-  const [toast, setToast] = useState<ToastMessage | null>(null);
-  const hideToast = useCallback(() => setToast(null), []);
-  const toastCount = useRef(0);
 
   // A check waits a moment before it is bought, so it reads the rows as they are then.
   const latest = useRef(data);
@@ -101,10 +105,11 @@ function useCheckOff({ data }: Household) {
     latest.current = data;
   }, [data]);
 
-  // The cleanup runs when the tab loses focus.
-  useFocusEffect(useCallback(() => hideToast, [hideToast]));
+  // The cleanup runs when the tab loses focus. An item's sheet takes the focus too,
+  // and Remove from list shows its toast once the sheet has gone.
+  useFocusEffect(useCallback(() => hideListToast, []));
 
-  const buy = useCallback(
+  return useCallback(
     (itemId: string) => {
       const before = latest.current;
       if (!before) {
@@ -117,13 +122,10 @@ function useCheckOff({ data }: Household) {
       }
       save(bought.changes);
       const undo = undoChanges(before, bought.changes);
-      toastCount.current += 1;
-      setToast({ id: toastCount.current, text: bought.toast, onUndo: () => save(undo) });
+      showListToast(bought.toast, () => save(undo));
     },
     [save],
   );
-
-  return { toast, hideToast, buy };
 }
 
 /**
@@ -163,10 +165,12 @@ type ItemRowProps = {
   last: boolean;
   /** Called with the item's id once its check has shown its tick. */
   onCheck: (itemId: string) => void;
+  /** Called with the item's id when the row is tapped anywhere but its check. */
+  onOpen: (itemId: string) => void;
 };
 
 /** One thing to buy: the check, the name, and the amount, or "Staple", at the right. */
-function ItemRow({ row, first, last, onCheck }: ItemRowProps) {
+function ItemRow({ row, first, last, onCheck, onOpen }: ItemRowProps) {
   const colors = useColors();
   const stacked = useWindowDimensions().fontScale >= STACKED_TEXT_SCALE;
   const trailing = row.staple ? STAPLE_WORD : row.amount;
@@ -207,10 +211,14 @@ function ItemRow({ row, first, last, onCheck }: ItemRowProps) {
           <SymbolView name="checkmark" size={14} weight="bold" tintColor={colors.onAccent} />
         )}
       </Pressable>
-      <View
-        // VoiceOver reads the name and amount as one item, in the order they are shown.
-        accessible
+      <Pressable
+        // VoiceOver reads the name and amount as one button, in the order they are shown.
+        accessibilityRole="button"
         accessibilityLabel={[row.name, trailing].filter(Boolean).join(', ')}
+        accessibilityHint="Opens Edit item"
+        onPress={() => onOpen(row.id)}
+        // The row's padding is part of the tap, so a tap just above the name still opens it.
+        hitSlop={{ top: space[3], bottom: space[3], right: space[4] }}
         style={[styles.main, stacked && styles.stackedMain]}>
         <Text style={[type.body, styles.name, { color: colors.ink }]}>{row.name}</Text>
         {trailing && (
@@ -223,7 +231,7 @@ function ItemRow({ row, first, last, onCheck }: ItemRowProps) {
             {trailing}
           </Text>
         )}
-      </View>
+      </Pressable>
     </View>
   );
 }

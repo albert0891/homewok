@@ -180,6 +180,9 @@ The code is in two languages, and each rule lives in only one of them (2026-11-1
   - **A staple's toast** says "Soy sauce back to Have", since no purchase is made; a food's says "Ground pork moved to Kitchen". Passed over: the same words for both, which is not what happened.
   - **The toast stays about 5 seconds,** like Gmail's undo. A new check-off replaces it, so Undo always takes back the latest one, and leaving the tab hides it. Passed over: 8 seconds, which covers the bottom rows for longer, and one toast per item, stacked, which is more code and can cover the list.
   - **The check fills before the row leaves:** the tapped check shows the `accent` fill and its tick for about 0.3 seconds, as in Apple's Reminders, so the tap is seen to land. Passed over: leaving at once, which never shows the checked state the design draws.
+- **Two cases chosen while building `HW-65` (2026-12-18):**
+  - **Renaming an item changes only the item.** Edit item's name points the item at the food with the new name, if the household knows one, and otherwise makes it a plain name; the Kitchen's food keeps its own name. A name another item already has shows "Eggs is already on the list." and saves nothing, as Add to list does. Passed over: renaming the Kitchen food too, as the Kitchen's edit sheet does, which lets a list edit quietly change the Kitchen.
+  - **Edit item opens on exactly what the row says.** Scallions with no amount opens with Add amount, even when the household last bought 1 bunch, so Save without a change changes nothing. Passed over: filling in the last amount as Add to list does, which would add an amount just by opening and saving.
 
 ### Planned Dinner
 

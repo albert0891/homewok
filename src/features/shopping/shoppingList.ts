@@ -32,12 +32,42 @@ type Added = {
   already: boolean;
 };
 
-/** The item already on the list for this name: the same name, or the same food. */
-export function listedItem(data: HouseholdData, name: string): ShoppingItem | undefined {
+/**
+ * The item already on the list for this name: the same name, or the same food.
+ * `exceptId` leaves out the item being changed, so it never stands in its own way.
+ */
+export function listedItem(
+  data: HouseholdData,
+  name: string,
+  exceptId?: string,
+): ShoppingItem | undefined {
   const known = findIngredient(data, name);
   return data.items.find(
-    (row) => sameName(row.name, name) || (known !== undefined && row.ingredient_id === known.id),
+    (row) =>
+      row.id !== exceptId &&
+      (sameName(row.name, name) || (known !== undefined && row.ingredient_id === known.id)),
   );
+}
+
+/**
+ * The item's name, food, and amount for what was typed. A food the household knows
+ * keeps the name it already has. The id and the time it was added come from the caller.
+ */
+function itemFields(
+  data: HouseholdData,
+  name: string,
+  entry: NewItem,
+): Pick<ShoppingItem, 'ingredient_id' | 'name' | 'amount' | 'unit' | 'label'> {
+  const known = findIngredient(data, name);
+  const amount =
+    entry.quantity && entry.unit
+      ? {
+          amount: toBase(entry.quantity, entry.unit),
+          unit: entry.unit,
+          label: cleanLabel(entry.unit, entry.label),
+        }
+      : { amount: null, unit: null, label: null };
+  return { ingredient_id: known?.id ?? null, name: known?.name ?? name, ...amount };
 }
 
 /** Adds a thing to buy. The same food is never listed twice. */
@@ -51,26 +81,25 @@ export function addItem(data: HouseholdData, entry: NewItem, newId: string, now:
     return { changes: {}, already: true };
   }
 
-  const known = findIngredient(data, name);
-
-  const amount =
-    entry.quantity && entry.unit
-      ? {
-          amount: toBase(entry.quantity, entry.unit),
-          unit: entry.unit,
-          label: cleanLabel(entry.unit, entry.label),
-        }
-      : { amount: null, unit: null, label: null };
-
-  const item: ShoppingItem = {
-    id: newId,
-    ingredient_id: known?.id ?? null,
-    // A food the household knows keeps the name it already has.
-    name: known?.name ?? name,
-    ...amount,
-    created_at: now,
-  };
+  const item: ShoppingItem = { id: newId, ...itemFields(data, name, entry), created_at: now };
   return { changes: { items: [item] }, already: false };
+}
+
+/**
+ * Changes an item's name or amount (HW-65). It keeps its id and the time it was added,
+ * so it keeps its place on the list. Only the item changes: renaming it points it at
+ * the food with the new name, if there is one, and never renames a food in the Kitchen.
+ */
+export function changeItem(data: HouseholdData, itemId: string, entry: NewItem): Added {
+  const item = data.items.find((row) => row.id === itemId);
+  const name = cleanName(entry.name);
+  if (!item || name === '') {
+    return { changes: {}, already: false };
+  }
+  if (listedItem(data, name, itemId)) {
+    return { changes: {}, already: true };
+  }
+  return { changes: { items: [{ ...item, ...itemFields(data, name, entry) }] }, already: false };
 }
 
 /**
