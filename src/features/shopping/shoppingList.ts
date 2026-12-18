@@ -97,6 +97,9 @@ export function removeItem(itemId: string): Changes {
   return { removeItems: [itemId] };
 }
 
+/** What the toast says after the food's name (HW-18): a staple gets no purchase. */
+const BOUGHT_TOAST = { food: 'moved to Kitchen', staple: 'back to Have' } as const;
+
 type Bought = Pick<Batch, 'amount' | 'unit' | 'label' | 'is_estimate'>;
 
 /**
@@ -123,14 +126,14 @@ function boughtAmount(item: ShoppingItem, known: Ingredient | undefined): Bought
  * Checks an item off: it leaves the list and arrives in the kitchen as a new
  * purchase with an estimated date. A staple only goes back to "have".
  *
- * Returns the item's name for the toast, or null when the item is already gone.
+ * Returns what the toast says happened, or null when the item is already gone.
  */
 export function buyItem(
   data: HouseholdData,
   itemId: string,
   newIds: { ingredient: string; batch: string },
   today: Day,
-): { name: string; changes: Changes } | null {
+): { toast: string; changes: Changes } | null {
   const item = data.items.find((row) => row.id === itemId);
   if (!item) {
     return null;
@@ -142,7 +145,7 @@ export function buyItem(
 
   if (known?.tracking === 'level') {
     return {
-      name: item.name,
+      toast: `${item.name} ${BOUGHT_TOAST.staple}`,
       changes: { ingredients: [{ ...known, status: 'have' }], batches: [], removeItems: [item.id] },
     };
   }
@@ -173,7 +176,7 @@ export function buyItem(
   };
 
   return {
-    name: item.name,
+    toast: `${item.name} ${BOUGHT_TOAST.food}`,
     changes: { ingredients: [ingredient], batches: [batch], removeItems: [item.id] },
   };
 }
