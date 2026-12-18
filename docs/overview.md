@@ -92,10 +92,7 @@ flowchart TB
         sample["sample<br/>sample kitchen,<br/>development builds only"]
         kitchen["kitchen<br/>Kitchen list, edit sheet,<br/>Used up, staples;<br/>stock, amount, date rules"]
         shopping["shopping<br/>the list, Add to list,<br/>check off with Undo;<br/>shopping list rules"]
-        quick["quick add, Recent chips<br/>M3"]
-        tonight["Tonight and Recipes<br/>M4"]
-        setup["setup, reminder settings<br/>M5"]
-        photos["photos, voice, review<br/>M6"]
+        soon["to come:<br/>quick add, Recent chips M3<br/>Tonight and Recipes M4<br/>setup, reminder settings M5<br/>photos, voice, review M6"]
     end
 
     data["data/<br/>rows and their checks,<br/>units, storages,<br/>offline copy and queue"]
@@ -118,10 +115,10 @@ flowchart TB
     auth --> lib
     data --> lib
     lib --> db
-    quick & tonight & photos -.-> ai
+    soon -.->|"quick add, ideas,<br/>photos and voice"| ai
 
     classDef later stroke-dasharray: 6 4
-    class quick,tonight,setup,photos,ai later
+    class soon,ai later
 ```
 
 - **`app/`** holds the routes: which screen sits where. Route files only do layout.
