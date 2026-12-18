@@ -51,6 +51,12 @@ export function toDay(date: Date): Day {
   return fromTime(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
 }
 
+/** The phone's own midnight at the start of a day, for the calendar control. */
+export function toDate(day: Day): Date {
+  const [year, month, date] = day.split('-').map(Number);
+  return new Date(year, month - 1, date);
+}
+
 export function addDays(day: Day, count: number): Day {
   return fromTime(toTime(day) + count * MS_PER_DAY);
 }
@@ -112,7 +118,7 @@ export function dateNote(useBy: Day, source: Batch['date_source'], today: Day): 
  * "Use by about Nov 19" for a guess, "Use by Thu, Nov 19" for a date from the package.
  * A near date is written as a date here too, since the sheet has no use-soon pill.
  */
-export function useByText(useBy: Day, source: Batch['date_source'], today: Day): string {
+export function dateLine(useBy: Day, source: Batch['date_source'], today: Day): string {
   return laterText(useBy, source === 'estimated', daysUntil(useBy, today));
 }
 

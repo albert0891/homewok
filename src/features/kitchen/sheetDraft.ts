@@ -1,41 +1,64 @@
 /**
  * The edit sheet's rules: what it shows for what the person has typed and tapped so
- * far, and the purchase Save adds. For now the sheet only adds a purchase (HW-12).
- * Opening a purchase to change it comes with HW-13.
+ * far, and what Save does. The same sheet adds a purchase (HW-12) and changes one
+ * opened from its Kitchen row (HW-13).
  *
  * Nothing here knows any food. A food the household knows brings its usual purchase,
- * the last one entered. The units and their one-tap amounts come from units.ts, and
+ * the last one added. The units and their one-tap amounts come from units.ts, and
  * the date estimates from storages.ts.
  */
+import type { Changes } from '@/data/changes';
 import type { Batch, HouseholdData, Ingredient } from '@/data/rows';
 import { DEFAULT_STORAGE, type StorageId } from '@/data/storages';
 import { fromBase, NEW_FOOD_UNITS, type UnitId, unitOf, unitsOfKind } from '@/data/units';
 
 import { nudge } from './amounts';
 import { type Day, estimateUseBy } from './dates';
-import { cleanName, findIngredient, type Purchase } from './stock';
+import {
+  addPurchase,
+  cleanName,
+  editBatch,
+  findIngredient,
+  type Purchase,
+  renameFood,
+} from './stock';
 
 /** An amount as the person sees it: 1.5 with 'lb'. */
 type Amount = { quantity: number; unit: UnitId };
 
+/** The highest price the field takes, in cents: $99,999.99. */
+const MAX_PRICE_CENTS = 9_999_999;
+
+/** Dollars, with up to two digits of cents: "4", "4.99", ".5". */
+const PRICE_PATTERN = /^(\d+\.?\d{0,2}|\.\d{1,2})$/;
+
 /**
- * What the person has typed and tapped. An amount or a storage that is still null was
- * not touched, so it follows the food: its usual purchase, or the defaults for a new one.
+ * What the person has typed and tapped. An amount, a storage, or a date that is still
+ * null was not touched, so it follows the food: the purchase being changed, the food's
+ * usual purchase, or the defaults for a new one.
  */
 export type Draft = {
   name: string;
   /** Kept with the unit it was set in, since the number means nothing without it. */
   amount: Amount | null;
   storage: StorageId | null;
+  /** A date picked with a chip or the calendar. */
+  date: Day | null;
+  /** The price as typed, without the "$". Empty means no price. */
+  price: string;
 };
 
-export const EMPTY_DRAFT: Draft = { name: '', amount: null, storage: null };
+export const EMPTY_DRAFT: Draft = { name: '', amount: null, storage: null, date: null, price: '' };
 
-/** Everything the sheet shows for a draft, and what Save adds. */
+/** Everything the sheet shows for a draft, and what Save keeps. */
 export type Sheet = Amount & {
   /** The name as it is saved, without extra spaces. */
   name: string;
-  /** The food with that name, when the household already knows it. */
+  /**
+   * The food. When adding, it is the food with the typed name, if the household knows
+   * it. When changing a purchase, it is always the purchase's own food, whatever the
+   * name field says, since that field renames it.
+   */
   food: Ingredient | undefined;
   /** The units to choose from. With only one, as for a counted food, there is no unit control. */
   units: UnitId[];
@@ -43,9 +66,49 @@ export type Sheet = Amount & {
   label: string | null;
   storage: StorageId;
   useBy: Day;
-  /** Where the date comes from. The sheet has no date to pick yet (HW-13), so it is always the app's guess. */
+  /** 'estimated' while the date is the app's guess. */
   dateSource: Batch['date_source'];
+  /** The price in cents, none, or a field the app cannot read. */
+  priceCents: number | null | 'unreadable';
 };
+
+/** Why Save did nothing. `taken` names the food that already has the name. */
+export type Problem = { kind: 'name' } | { kind: 'price' } | { kind: 'taken'; name: string };
+
+export type Saved = { changes: Changes } | { problem: Problem };
+
+/** Reads the price field as cents. A field it cannot read is never saved as a made-up price. */
+export function parsePrice(text: string): number | null | 'unreadable' {
+  // Some keyboards type a comma for the decimal point, and a "$" may be pasted in.
+  const cleaned = text
+    .trim()
+    .replace(/^\$\s*/, '')
+    .replace(',', '.');
+  if (cleaned === '') {
+    return null;
+  }
+  if (!PRICE_PATTERN.test(cleaned)) {
+    return 'unreadable';
+  }
+  const cents = Math.round(Number(cleaned) * 100);
+  return cents > MAX_PRICE_CENTS ? 'unreadable' : cents;
+}
+
+/** A price in cents as the field shows it: 499 is "4.99". */
+function priceText(cents: number | null): string {
+  return cents === null ? '' : (cents / 100).toFixed(2);
+}
+
+/** The draft a purchase opens with: everything as it is now. */
+export function draftFor(food: Ingredient, batch: Batch): Draft {
+  return {
+    name: food.name,
+    amount: { quantity: fromBase(batch.amount, batch.unit), unit: batch.unit },
+    storage: batch.storage,
+    date: null,
+    price: priceText(batch.price_cents),
+  };
+}
 
 /** The units of the food's kind. A new food, or a staple, gets the units for a new food. */
 function unitsFor(food: Ingredient | undefined): UnitId[] {
@@ -70,13 +133,56 @@ function amountFor(food: Ingredient | undefined, units: UnitId[], set: Amount | 
   return { quantity: 1, unit: units[0] };
 }
 
-/** What the sheet shows for the draft. It works before the household has loaded too: every name is new then. */
-export function sheetFor(data: HouseholdData | undefined, draft: Draft, today: Day): Sheet {
+/** The purchase's own food when changing one, else the food with the typed name. */
+function foodFor(
+  data: HouseholdData | undefined,
+  name: string,
+  editing: Batch | undefined,
+): Ingredient | undefined {
+  if (editing) {
+    return data?.ingredients.find((ingredient) => ingredient.id === editing.ingredient_id);
+  }
+  return data && name !== '' ? findIngredient(data, name) : undefined;
+}
+
+/**
+ * The date: one picked in the sheet; else the purchase's own, unless it was the app's
+ * guess for another storage; else the app's guess for the storage. So a date someone
+ * picked stays when the food moves, and a guess follows the storage, back and forth.
+ */
+function dateFor(
+  draft: Draft,
+  storage: StorageId,
+  today: Day,
+  editing: Batch | undefined,
+): Pick<Sheet, 'useBy' | 'dateSource'> {
+  if (draft.date !== null) {
+    return { useBy: draft.date, dateSource: 'use_by' };
+  }
+  if (editing && (editing.date_source !== 'estimated' || editing.storage === storage)) {
+    return { useBy: editing.use_by, dateSource: editing.date_source };
+  }
+  return { useBy: estimateUseBy(storage, today), dateSource: 'estimated' };
+}
+
+/**
+ * What the sheet shows for the draft. `editing` is the purchase being changed, when
+ * the sheet was opened from a Kitchen row. It works before the household has loaded
+ * too: every name is new then.
+ */
+export function sheetFor(
+  data: HouseholdData | undefined,
+  draft: Draft,
+  today: Day,
+  editing?: Batch,
+): Sheet {
   const name = cleanName(draft.name);
-  const food = data && name !== '' ? findIngredient(data, name) : undefined;
+  const food = foodFor(data, name, editing);
   const units = unitsFor(food);
   const { quantity, unit } = amountFor(food, units, draft.amount);
   const storage = draft.storage ?? food?.usual_storage ?? DEFAULT_STORAGE;
+  // Only a counted food has a word, and a new one has none yet.
+  const label = editing ? editing.label : (food?.usual_label ?? null);
 
   return {
     name,
@@ -84,11 +190,10 @@ export function sheetFor(data: HouseholdData | undefined, draft: Draft, today: D
     units,
     quantity,
     unit,
-    // Only a counted food has a word, and a new one has none yet.
-    label: unitOf(unit).kind === 'count' ? (food?.usual_label ?? null) : null,
+    label: unitOf(unit).kind === 'count' ? label : null,
     storage,
-    useBy: estimateUseBy(storage, today),
-    dateSource: 'estimated',
+    ...dateFor(draft, storage, today, editing),
+    priceCents: parsePrice(draft.price),
   };
 }
 
@@ -98,10 +203,13 @@ export function stepped({ quantity, unit }: Amount, direction: 1 | -1): number {
   return direction === 1 ? next : Math.min(next, quantity);
 }
 
-/** The purchase Save adds, or null while there is no name. */
-export function purchaseFrom(sheet: Sheet): Purchase | null {
+/** The purchase on the sheet, or what is missing before it can be saved. */
+function purchaseFrom(sheet: Sheet): Purchase | Problem {
   if (sheet.name === '') {
-    return null;
+    return { kind: 'name' };
+  }
+  if (sheet.priceCents === 'unreadable') {
+    return { kind: 'price' };
   }
   return {
     name: sheet.name,
@@ -111,7 +219,40 @@ export function purchaseFrom(sheet: Sheet): Purchase | null {
     storage: sheet.storage,
     use_by: sheet.useBy,
     date_source: sheet.dateSource,
-    // The optional price comes with HW-13.
-    price_cents: null,
+    price_cents: sheet.priceCents,
   };
+}
+
+/** What Save does when adding: a new purchase, of a new food or of the one with that name. */
+export function addFrom(
+  data: HouseholdData,
+  sheet: Sheet,
+  newIds: { ingredient: string; batch: string },
+): Saved {
+  const purchase = purchaseFrom(sheet);
+  if ('kind' in purchase) {
+    return { problem: purchase };
+  }
+  return { changes: addPurchase(data, purchase, newIds) };
+}
+
+/**
+ * What Save does when changing a purchase: the purchase's new fields and the food's
+ * name, in one action. A name another food has stops both, so nothing changes. The
+ * food's usual purchase stays as it was: only adding a purchase sets it.
+ */
+export function editFrom(data: HouseholdData, sheet: Sheet, editing: Batch): Saved {
+  const purchase = purchaseFrom(sheet);
+  if ('kind' in purchase) {
+    return { problem: purchase };
+  }
+  const renamed = renameFood(data, editing.ingredient_id, purchase.name);
+  if ('problem' in renamed) {
+    // An empty name was caught above, so this is a name another food has.
+    return {
+      problem:
+        renamed.problem === 'taken' ? { kind: 'taken', name: renamed.name } : { kind: 'name' },
+    };
+  }
+  return { changes: { ...renamed.changes, ...editBatch(data, editing.id, purchase) } };
 }

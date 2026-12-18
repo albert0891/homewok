@@ -1,3 +1,4 @@
+import DateTimePicker from '@react-native-community/datetimepicker';
 import * as Crypto from 'expo-crypto';
 import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
@@ -7,6 +8,7 @@ import {
   StyleSheet,
   Text,
   type TextInputInstance,
+  useColorScheme,
   useWindowDimensions,
   View,
 } from 'react-native';
@@ -23,13 +25,24 @@ import { type UnitId, unitOf } from '@/data/units';
 import { space, STACKED_TEXT_SCALE, type, useColors } from '@/theme/theme';
 
 import { formatQuantity } from './amounts';
-import { useByText } from './dates';
-import { type Draft, EMPTY_DRAFT, purchaseFrom, sheetFor, stepped } from './sheetDraft';
-import { addPurchase } from './stock';
+import { addDays, DATE_CHIPS, type Day, toDate, toDay, dateLine } from './dates';
+import {
+  addFrom,
+  type Draft,
+  draftFor,
+  EMPTY_DRAFT,
+  editFrom,
+  type Problem,
+  sheetFor,
+  stepped,
+} from './sheetDraft';
 import { useToday } from './useToday';
 
 /** The longest food name the database takes. */
 const NAME_LENGTH = 80;
+
+/** Room for "99999.99" and a little more, so a long paste is cut, not silently dropped. */
+const PRICE_LENGTH = 10;
 
 /** Fridge, Freezer, and Pantry, in the Kitchen list's order. */
 const STORAGE_OPTIONS = STORAGES.map((storage) => ({ value: storage.id, label: storage.label }));
@@ -37,31 +50,79 @@ const STORAGE_OPTIONS = STORAGES.map((storage) => ({ value: storage.id, label: s
 /** Amounts closer than this are the same, so a one-tap amount shows as picked. */
 const SAME_AMOUNT = 1e-9;
 
+/** What the sheet says under a field when Save cannot go through. */
+const PROBLEM_TEXT = {
+  name: 'Type the food’s name first.',
+  price: 'Type a price such as 4.99.',
+} as const;
+
+function problemText(problem: Problem): string {
+  if (problem.kind === 'taken') {
+    return `Another food is already called ${problem.name}.`;
+  }
+  return PROBLEM_TEXT[problem.kind];
+}
+
+type EditSheetProps = {
+  /** The purchase to change. Without one, the sheet adds a food. */
+  batchId?: string;
+};
+
 /**
- * The edit sheet, for now the way to add a food by hand (HW-12). It runs on the phone
- * with no AI call. What it shows is worked out in sheetDraft.ts, and Save goes through
- * the same rule as every purchase (addPurchase) and the same queue as every change: the
- * Kitchen shows the food at once, and a save the database refuses is undone with an alert.
+ * The edit sheet (design/components/BottomSheet.md). The + opens it empty to add a
+ * food (HW-12), and a Kitchen row opens it on one purchase to change it (HW-13). It
+ * runs on the phone with no AI call. What it shows is worked out in sheetDraft.ts, and
+ * Save goes through the same queue as every change: the Kitchen shows it at once, and
+ * a save the database refuses is undone with an alert.
  */
-export function EditSheet() {
+export function EditSheet({ batchId }: EditSheetProps) {
   const colors = useColors();
+  const scheme = useColorScheme();
   const router = useRouter();
   const { data } = useHousehold();
   const save = useSaveChanges();
   const today = useToday();
   // With very large text, the unit control goes under the stepper instead of beside it.
   const stacked = useWindowDimensions().fontScale >= STACKED_TEXT_SCALE;
-  const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
-  const [problem, setProblem] = useState<string | null>(null);
+  const editing =
+    batchId === undefined ? undefined : data?.batches.find((row) => row.id === batchId);
+  const [draft, setDraft] = useState<Draft>(() => {
+    const food = data?.ingredients.find((row) => row.id === editing?.ingredient_id);
+    return editing && food ? draftFor(food, editing) : EMPTY_DRAFT;
+  });
+  const [problem, setProblem] = useState<Problem | null>(null);
+  const [calendarOpen, setCalendarOpen] = useState(false);
   const nameField = useRef<TextInputInstance>(null);
-  // Once Save has gone through, a second tap while the sheet closes adds nothing.
+  const priceField = useRef<TextInputInstance>(null);
+  // Once Save has gone through, a second tap while the sheet closes saves nothing more.
   const saved = useRef(false);
 
-  const sheet = sheetFor(data, draft, today);
+  // The purchase was removed while the sheet was on its way, for example by a save
+  // that the database refused and the app undid.
+  if (batchId !== undefined && !editing) {
+    return (
+      <View style={styles.sheet}>
+        <Title size="title2">Edit food</Title>
+        <Text style={[type.body, { color: colors.ink }]}>
+          This purchase isn’t in the kitchen any more.
+        </Text>
+      </View>
+    );
+  }
+
+  const sheet = sheetFor(data, draft, today, editing);
   const less = stepped(sheet, -1);
 
+  function change(fields: Partial<Draft>) {
+    setDraft((current) => ({ ...current, ...fields }));
+  }
+
   function setAmount(quantity: number, unit: UnitId = sheet.unit) {
-    setDraft((current) => ({ ...current, amount: { quantity, unit } }));
+    change({ amount: { quantity, unit } });
+  }
+
+  function pickDate(day: Day) {
+    change({ date: day });
   }
 
   function handleSave() {
@@ -73,14 +134,16 @@ export function EditSheet() {
       Alert.alert('The kitchen hasn’t loaded yet', 'Try again in a moment.');
       return;
     }
-    const purchase = purchaseFrom(sheet);
-    if (!purchase) {
-      setProblem('Type the food’s name first.');
-      nameField.current?.focus();
+    const result = editing
+      ? editFrom(data, sheet, editing)
+      : addFrom(data, sheet, { ingredient: Crypto.randomUUID(), batch: Crypto.randomUUID() });
+    if ('problem' in result) {
+      setProblem(result.problem);
+      (result.problem.kind === 'price' ? priceField : nameField).current?.focus();
       return;
     }
     saved.current = true;
-    save(addPurchase(data, purchase, { ingredient: Crypto.randomUUID(), batch: Crypto.randomUUID() }));
+    save(result.changes);
     router.back();
   }
 
@@ -91,30 +154,28 @@ export function EditSheet() {
       keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets
       alwaysBounceVertical={false}>
-      <Title size="title2">Add food</Title>
+      <Title size="title2">{editing ? 'Edit food' : 'Add food'}</Title>
 
       <TextField
         ref={nameField}
         // The field keeps its own text, and the sheet only listens. A field whose text
         // the screen sets back on every key can lose letters typed quickly.
+        defaultValue={draft.name}
         onChangeText={(name) => {
-          setDraft((current) => ({ ...current, name }));
+          change({ name });
           setProblem(null);
         }}
         placeholder="Food name"
         accessibilityLabel="Food name"
-        autoFocus
+        // A food being changed is opened for its amount or date more often than its name.
+        autoFocus={!editing}
         autoCapitalize="sentences"
         // Food names come in any language, and autocorrect would change some of them.
         autoCorrect={false}
         maxLength={NAME_LENGTH}
         returnKeyType="done"
       />
-      {problem && (
-        <Text accessibilityRole="alert" style={[type.subhead, { color: colors.ink }]}>
-          {problem}
-        </Text>
-      )}
+      {problem && problem.kind !== 'price' && <ProblemText problem={problem} />}
 
       <View style={stacked ? styles.amountStacked : styles.amount}>
         <Stepper
@@ -151,14 +212,73 @@ export function EditSheet() {
       <SegmentedControl
         options={STORAGE_OPTIONS}
         selected={sheet.storage}
-        onChange={(storage) => setDraft((current) => ({ ...current, storage }))}
+        onChange={(storage) => change({ storage })}
       />
+
       <Text style={[type.body, { color: colors.ink }]}>
-        {useByText(sheet.useBy, sheet.dateSource, today)}
+        {dateLine(sheet.useBy, sheet.dateSource, today)}
       </Text>
+      <View style={styles.chips}>
+        {DATE_CHIPS.map((chip) => {
+          const day = addDays(today, chip.days);
+          return (
+            <Chip
+              key={chip.label}
+              label={chip.label}
+              selected={sheet.dateSource !== 'estimated' && sheet.useBy === day}
+              onPress={() => pickDate(day)}
+            />
+          );
+        })}
+        <Chip
+          label="Pick a date"
+          selected={calendarOpen}
+          onPress={() => setCalendarOpen((open) => !open)}
+        />
+      </View>
+      {calendarOpen && (
+        <DateTimePicker
+          value={toDate(sheet.useBy)}
+          mode="date"
+          display="inline"
+          accentColor={colors.accent}
+          themeVariant={scheme === 'dark' ? 'dark' : 'light'}
+          onValueChange={(_event, date) => pickDate(toDay(date))}
+        />
+      )}
+
+      <View style={styles.price}>
+        <Text style={[type.body, { color: colors.ink }]}>$</Text>
+        <View style={styles.priceField}>
+          <TextField
+            ref={priceField}
+            defaultValue={draft.price}
+            onChangeText={(price) => {
+              change({ price });
+              setProblem(null);
+            }}
+            placeholder="Price (optional)"
+            accessibilityLabel="Price in dollars, optional"
+            keyboardType="decimal-pad"
+            maxLength={PRICE_LENGTH}
+          />
+        </View>
+      </View>
+      {problem?.kind === 'price' && <ProblemText problem={problem} />}
 
       <Button variant="primary" label="Save" onPress={handleSave} />
     </ScrollView>
+  );
+}
+
+/** Why Save did nothing, read out by VoiceOver as soon as it shows. */
+function ProblemText({ problem }: { problem: Problem }) {
+  const colors = useColors();
+
+  return (
+    <Text accessibilityRole="alert" style={[type.subhead, { color: colors.ink }]}>
+      {problemText(problem)}
+    </Text>
   );
 }
 
@@ -187,5 +307,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: space[2],
+  },
+  price: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[2],
+  },
+  priceField: {
+    flex: 1,
   },
 });

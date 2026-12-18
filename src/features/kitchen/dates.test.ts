@@ -1,4 +1,4 @@
-import { addDays, dateNote, daysUntil, estimateUseBy, formatDay, toDay, useByText } from './dates';
+import { addDays, dateNote, daysUntil, estimateUseBy, formatDay, toDate, toDay, dateLine } from './dates';
 
 // Thursday, November 12, 2026.
 const today = '2026-11-12';
@@ -8,6 +8,13 @@ describe('toDay', () => {
     expect(toDay(new Date(2026, 10, 12, 0, 5))).toBe('2026-11-12');
     expect(toDay(new Date(2026, 10, 12, 23, 55))).toBe('2026-11-12');
     expect(toDay(new Date(2026, 0, 3, 12, 0))).toBe('2026-01-03');
+  });
+});
+
+describe('toDate', () => {
+  it("is the day's own midnight on the phone, and turns back into the same day", () => {
+    expect(toDate('2026-11-12')).toEqual(new Date(2026, 10, 12));
+    expect(toDay(toDate('2026-03-08'))).toBe('2026-03-08');
   });
 });
 
@@ -100,21 +107,21 @@ describe('estimateUseBy', () => {
   });
 });
 
-describe('useByText', () => {
+describe('dateLine', () => {
   it('writes a guess with "about" and no weekday, as the Kitchen list does', () => {
-    expect(useByText('2026-11-19', 'estimated', today)).toBe('Use by about Nov 19');
-    expect(useByText('2027-05-11', 'estimated', today)).toBe('Use by about May 11');
+    expect(dateLine('2026-11-19', 'estimated', today)).toBe('Use by about Nov 19');
+    expect(dateLine('2027-05-11', 'estimated', today)).toBe('Use by about May 11');
   });
 
   it('writes a date from the package with its weekday', () => {
-    expect(useByText('2026-11-19', 'use_by', today)).toBe('Use by Thu, Nov 19');
+    expect(dateLine('2026-11-19', 'use_by', today)).toBe('Use by Thu, Nov 19');
   });
 
   it('writes a near date as a date too, not as a use-soon pill', () => {
-    expect(useByText('2026-11-13', 'sell_by', today)).toBe('Use by Fri, Nov 13');
+    expect(dateLine('2026-11-13', 'sell_by', today)).toBe('Use by Fri, Nov 13');
   });
 
   it('adds the year when the date is most of a year away', () => {
-    expect(useByText('2027-11-12', 'estimated', today)).toBe('Use by about Nov 12, 2027');
+    expect(dateLine('2027-11-12', 'estimated', today)).toBe('Use by about Nov 12, 2027');
   });
 });
