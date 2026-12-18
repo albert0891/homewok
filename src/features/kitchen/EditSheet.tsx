@@ -35,6 +35,7 @@ import {
   editFrom,
   NO_PLACE,
   pickKind,
+  pickStorage as pickFoodStorage,
   type Problem,
   sheetFor,
   stepped,
@@ -44,6 +45,9 @@ import { useToday } from './useToday';
 
 /** The longest food name the database takes. */
 const NAME_LENGTH = 80;
+
+/** The longest spot the database takes, enough for "Basement chest freezer". */
+const SPOT_LENGTH = 30;
 
 /** Room for "99999.99" and a little more, so a long paste is cut, not silently dropped. */
 const PRICE_LENGTH = 10;
@@ -115,6 +119,18 @@ export function EditSheet({ batchId }: EditSheetProps) {
   // Once Save has gone through, a second tap while the sheet closes saves nothing more.
   const saved = useRef(false);
 
+  const sheet = sheetFor(data, draft, today, editing);
+  const isStaple = sheet.tracking === 'level';
+
+  // The spot field keeps its own text, as the name field does, so it is drawn again
+  // (a new key) only when its text is set from outside: by a chip, by a storage that
+  // clears it, or by a known food's last spot while the name is typed.
+  const startSpot = draft.spot === null && !isStaple ? (sheet.spot ?? '') : null;
+  const [spotField, setSpotField] = useState({ key: 0, start: startSpot });
+  if (startSpot !== null && startSpot !== spotField.start) {
+    setSpotField({ key: spotField.key + 1, start: startSpot });
+  }
+
   // The purchase was removed while the sheet was on its way, for example by a save
   // that the database refused and the app undid.
   if (batchId !== undefined && !editing) {
@@ -128,9 +144,6 @@ export function EditSheet({ batchId }: EditSheetProps) {
     );
   }
 
-  const sheet = sheetFor(data, draft, today, editing);
-  const isStaple = sheet.tracking === 'level';
-
   function change(fields: Partial<Draft>) {
     setDraft((current) => ({ ...current, ...fields }));
   }
@@ -140,8 +153,25 @@ export function EditSheet({ batchId }: EditSheetProps) {
   }
 
   function pickStorage(storage: StorageId) {
-    // A staple's place is optional: tapping the picked one again clears it.
-    change({ storage: isStaple && storage === sheet.storage ? NO_PLACE : storage });
+    if (sheet.tracking === 'level') {
+      // A staple's place is optional: tapping the picked one again clears it.
+      change({ storage: storage === sheet.storage ? NO_PLACE : storage });
+      return;
+    }
+    const next = pickFoodStorage(data, draft, sheet, storage);
+    if (next.spot !== draft.spot) {
+      redrawSpotField();
+    }
+    setDraft(next);
+  }
+
+  function redrawSpotField() {
+    setSpotField((field) => ({ ...field, key: field.key + 1 }));
+  }
+
+  function setSpot(spot: string) {
+    change({ spot });
+    redrawSpotField();
   }
 
   function pickDate(day: Day) {
@@ -259,6 +289,37 @@ export function EditSheet({ batchId }: EditSheetProps) {
         </Text>
       )}
       <SegmentedControl options={STORAGE_OPTIONS} selected={sheet.storage} onChange={pickStorage} />
+
+      {/* A food's spot sits under the storage, since the spots offered depend on it. */}
+      {sheet.tracking !== 'level' && (
+        <>
+          <TextField
+            key={spotField.key}
+            defaultValue={draft.spot ?? sheet.spot ?? ''}
+            onChangeText={(spot) => change({ spot })}
+            placeholder="Spot (optional)"
+            accessibilityLabel="Spot, optional"
+            autoCapitalize="sentences"
+            autoCorrect={false}
+            maxLength={SPOT_LENGTH}
+            returnKeyType="done"
+          />
+          {/* With no spots used in this storage yet, there is no chip row. */}
+          {sheet.spots.length > 0 && (
+            <View style={styles.chips}>
+              {sheet.spots.map((spot) => (
+                <Chip
+                  key={spot}
+                  label={spot}
+                  selected={sheet.spot === spot}
+                  // Tapping the picked spot again clears it.
+                  onPress={() => setSpot(sheet.spot === spot ? '' : spot)}
+                />
+              ))}
+            </View>
+          )}
+        </>
+      )}
 
       {/* A staple has no date and no price. */}
       {sheet.tracking !== 'level' && (

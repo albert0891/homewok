@@ -14,7 +14,7 @@ function looks(colors: Colors) {
 const HIT_SLOP = { top: 4, bottom: 4 };
 
 type ChipProps = {
-  /** Short: a food name or an amount, such as "½ lb". */
+  /** Short: a food name, an amount such as "½ lb", or a spot. A long one is cut. */
   label: string;
   selected: boolean;
   onPress: () => void;
@@ -35,7 +35,10 @@ export function Chip({ label, selected, onPress }: ChipProps) {
         { backgroundColor: look.fill, borderColor: look.outline },
         pressed && styles.pressed,
       ]}>
-      <Text style={[type.subhead, { color: look.label, fontWeight: look.weight }]}>{label}</Text>
+      {/* A long label, such as a spot, is cut with an ellipsis rather than wrapping. */}
+      <Text numberOfLines={1} style={[type.subhead, { color: look.label, fontWeight: look.weight }]}>
+        {label}
+      </Text>
     </Pressable>
   );
 }
@@ -43,6 +46,7 @@ export function Chip({ label, selected, onPress }: ChipProps) {
 const styles = StyleSheet.create({
   chip: {
     minHeight: 36,
+    maxWidth: '100%',
     justifyContent: 'center',
     paddingHorizontal: space[3],
     borderWidth: 1,

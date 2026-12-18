@@ -33,6 +33,15 @@ export function cleanLabel(unit: UnitId, label: string | null | undefined): stri
   return unitOf(unit).kind === 'count' && cleaned !== '' ? cleaned : null;
 }
 
+/**
+ * A spot as it is saved, such as "Drawer 2": spaces cleaned as in a name, and none
+ * when it is empty. It is only shown, so nothing else depends on it.
+ */
+export function cleanSpot(spot: string | null | undefined): string | null {
+  const cleaned = cleanName(spot ?? '');
+  return cleaned === '' ? null : cleaned;
+}
+
 /** The food with this name, if the household knows it. */
 export function findIngredient(data: HouseholdData, name: string): Ingredient | undefined {
   return data.ingredients.find((ingredient) => sameName(ingredient.name, name));
@@ -69,6 +78,8 @@ export type Purchase = {
   use_by: Day;
   date_source: Batch['date_source'];
   price_cents: number | null;
+  /** Where in the storage it sits, such as "Drawer 2". Empty or null is none. */
+  spot: string | null;
 };
 
 /** What the edit sheet can change on a purchase. */
@@ -87,6 +98,7 @@ export function addPurchase(
   const known = findIngredient(data, purchase.name);
   const amount = toBase(purchase.quantity, purchase.unit);
   const label = cleanLabel(purchase.unit, purchase.label);
+  const spot = cleanSpot(purchase.spot);
 
   const ingredient: Ingredient = {
     ...(known ?? newIngredient(newIds.ingredient, purchase.name, kind)),
@@ -99,6 +111,7 @@ export function addPurchase(
     usual_unit: purchase.unit,
     usual_label: label,
     usual_storage: purchase.storage,
+    usual_spot: spot,
   };
 
   const batch: Batch = {
@@ -109,8 +122,7 @@ export function addPurchase(
     label,
     is_estimate: false,
     storage: purchase.storage,
-    // The add sheet does not ask for a spot yet.
-    spot: null,
+    spot,
     use_by: purchase.use_by,
     date_source: purchase.date_source,
     price_cents: purchase.price_cents,
@@ -168,6 +180,7 @@ export function editBatch(data: HouseholdData, batchId: string, edit: BatchEdit)
         // An amount the person typed is exact. One they left alone stays a guess if it was one.
         is_estimate: sameAmount ? batch.is_estimate : false,
         storage: edit.storage,
+        spot: cleanSpot(edit.spot),
         use_by: edit.use_by,
         date_source: edit.date_source,
         price_cents: edit.price_cents,

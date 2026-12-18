@@ -16,7 +16,9 @@ import {
   type FoodSheet,
   type Saved,
   type Sheet,
+  pickStorage,
   sheetFor,
+  spotsIn,
   stepped,
 } from './sheetDraft';
 
@@ -87,6 +89,8 @@ describe('sheetFor', () => {
       useBy: '2026-11-19',
       dateSource: 'estimated',
       priceCents: null,
+      spot: null,
+      spots: [],
     });
   });
 
@@ -588,6 +592,7 @@ describe('editing a purchase', () => {
       storage: 'fridge',
       date: null,
       price: '4.99',
+      spot: '',
     });
     expect(opened(pork)).toMatchObject({
       food: groundPork,
@@ -686,5 +691,134 @@ describe('editing a purchase', () => {
     expect(editFrom(data, opened(pork, { price: '4.999' }), pork)).toEqual({
       problem: { kind: 'price' },
     });
+  });
+});
+
+describe('the spot', () => {
+  const freezerPork = ingredient({ ...groundPork, usual_spot: 'Drawer 2' });
+  const dumplings = ingredient({
+    id: id(6),
+    name: 'Pork dumplings',
+    tracking: 'count',
+    usual_storage: 'freezer',
+    usual_spot: 'Garage freezer',
+  });
+  const shrimp = ingredient({ id: id(7), name: 'Shrimp', tracking: 'weight' });
+  const shrimpBatch = batch({
+    id: id(111),
+    ingredient_id: shrimp.id,
+    amount: toBase(2, 'lb'),
+    unit: 'lb',
+    label: null,
+    storage: 'freezer',
+    spot: 'drawer 1',
+    use_by: '2027-04-10',
+  });
+  const fridgeTofu = batch({
+    id: id(112),
+    ingredient_id: tofu.id,
+    storage: 'fridge',
+    spot: 'Top shelf',
+  });
+  const data = household({
+    ingredients: [
+      eggs,
+      tofu,
+      milk,
+      freezerPork,
+      dumplings,
+      shrimp,
+      staple({ id: id(5), usual_storage: 'freezer' }),
+    ],
+    batches: [shrimpBatch, fridgeTofu, { ...shrimpBatch, id: id(113), spot: 'Drawer 1' }],
+  });
+  const newIds = { ingredient: id(900), batch: id(901) };
+
+  it("offers the spots used in a storage: its purchases' and its foods' last ones, A to Z, once each", () => {
+    expect(spotsIn(data, 'freezer')).toEqual(
+      ['Drawer 2', 'drawer 1', 'Garage freezer'].sort((a, b) => a.localeCompare(b)),
+    );
+    expect(spotsIn(data, 'fridge')).toEqual(['Top shelf']);
+    expect(spotsIn(data, 'pantry')).toEqual([]);
+  });
+
+  it('starts a food bought before with its last spot', () => {
+    expect(asFood(sheetFor(data, draft({ name: 'ground pork' }), today))).toMatchObject({
+      storage: 'freezer',
+      spot: 'Drawer 2',
+      spots: spotsIn(data, 'freezer'),
+    });
+  });
+
+  it('starts a new food with no spot', () => {
+    expect(asFood(sheetFor(data, draft({ name: 'Bok choy' }), today))).toMatchObject({
+      spot: null,
+    });
+  });
+
+  it("opens a purchase with its own spot, not the food's last one", () => {
+    const sheet = sheetFor(data, draftFor(shrimp, shrimpBatch), today, shrimpBatch);
+    expect(asFood(sheet).spot).toBe('drawer 1');
+  });
+
+  it("saves a typed spot that matches a chip in the chip's spelling, and a new one as typed", () => {
+    function savedSpot(spot: string): string | null | undefined {
+      const sheet = sheetFor(data, draft({ name: 'Edamame', storage: 'freezer', spot }), today);
+      return changesOf(addFrom(data, sheet, newIds)).batches?.[0]?.spot;
+    }
+
+    expect(savedSpot(' garage  FREEZER ')).toBe('Garage freezer');
+    expect(savedSpot('Drawer 3')).toBe('Drawer 3');
+    expect(savedSpot('')).toBeNull();
+  });
+
+  it('clears a spot that is not used in the storage picked, and keeps one that is', () => {
+    const pork = draft({ name: 'Ground pork' });
+    const sheet = asFood(sheetFor(data, pork, today));
+
+    expect(asFood(sheetFor(data, pickStorage(data, pork, sheet, 'fridge'), today)).spot).toBeNull();
+    const typed = draft({ name: 'Ground pork', spot: 'Top shelf' });
+    expect(
+      asFood(
+        sheetFor(
+          data,
+          pickStorage(data, typed, asFood(sheetFor(data, typed, today)), 'fridge'),
+          today,
+        ),
+      ).spot,
+    ).toBe('Top shelf');
+  });
+
+  it('adds a food again with its last spot, and leaves everything else alone when the spot is empty', () => {
+    const again = applyChanges(
+      data,
+      changesOf(addFrom(data, sheetFor(data, draft({ name: 'Ground pork' }), today), newIds)),
+    );
+    expect(again.batches.find((row) => row.id === newIds.batch)?.spot).toBe('Drawer 2');
+
+    const empty = applyChanges(
+      data,
+      changesOf(
+        addFrom(data, sheetFor(data, draft({ name: 'Ground pork', spot: '' }), today), newIds),
+      ),
+    );
+    expect(empty.batches.find((row) => row.id === newIds.batch)).toMatchObject({
+      spot: null,
+      storage: 'freezer',
+      amount: toBase(1, 'lb'),
+    });
+  });
+
+  it("changes a purchase's spot and leaves the food's last spot alone", () => {
+    const sheet = sheetFor(
+      data,
+      { ...draftFor(shrimp, shrimpBatch), spot: 'Drawer 2' },
+      today,
+      shrimpBatch,
+    );
+    const after = applyChanges(data, changesOf(editFrom(data, sheet, shrimpBatch)));
+
+    expect(after.batches.find((row) => row.id === shrimpBatch.id)?.spot).toBe('Drawer 2');
+    expect(after.ingredients.find((food) => food.id === shrimp.id)?.usual_spot).toBeNull();
   });
 });

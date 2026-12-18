@@ -27,6 +27,7 @@ function purchase(fields: Partial<Purchase> = {}): Purchase {
     use_by: '2026-11-15',
     date_source: 'use_by',
     price_cents: 499,
+    spot: null,
     ...fields,
   };
 }
@@ -121,6 +122,42 @@ describe('addPurchase', () => {
   });
 });
 
+describe('a purchase\'s spot', () => {
+  it('saves the spot on the purchase and remembers it as the food\'s last one', () => {
+    const changes = addPurchase(household(), purchase({ storage: 'freezer', spot: '  Drawer   2 ' }), newIds);
+
+    expect(changes.batches?.[0]?.spot).toBe('Drawer 2');
+    expect(changes.ingredients?.[0]?.usual_spot).toBe('Drawer 2');
+  });
+
+  it('saves an empty spot as none, and forgets the last one', () => {
+    const pork = ingredient({ id: id(1), name: 'Ground pork', tracking: 'weight', usual_spot: 'Drawer 2' });
+
+    const changes = addPurchase(household({ ingredients: [pork] }), purchase({ spot: '   ' }), newIds);
+
+    expect(changes.batches?.[0]?.spot).toBeNull();
+    expect(changes.ingredients?.[0]?.usual_spot).toBeNull();
+  });
+
+  it('changes the spot of a purchase', () => {
+    const tofu = ingredient({ id: id(1) });
+    const row = batch({ id: id(101), ingredient_id: tofu.id, storage: 'freezer', spot: 'Drawer 1' });
+    const data = household({ ingredients: [tofu], batches: [row] });
+    const edit = {
+      quantity: 2,
+      unit: 'count',
+      label: 'block',
+      storage: 'freezer',
+      use_by: row.use_by,
+      date_source: row.date_source,
+      price_cents: null,
+    } as const;
+
+    expect(editBatch(data, row.id, { ...edit, spot: 'Drawer 2' }).batches?.[0]?.spot).toBe('Drawer 2');
+    expect(editBatch(data, row.id, { ...edit, spot: '' }).batches?.[0]?.spot).toBeNull();
+  });
+});
+
 describe('addStaple', () => {
   it('adds a staple at its level, with its place', () => {
     expect(
@@ -167,6 +204,7 @@ describe('editBatch', () => {
     use_by: guess.use_by,
     date_source: guess.date_source,
     price_cents: null,
+    spot: null,
   } as const;
 
   it('saves the new amount, place, date, and price', () => {

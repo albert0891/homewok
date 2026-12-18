@@ -9,6 +9,7 @@ import { radius, size, space, type, useColors } from '@/theme/theme';
 
 import { formatAmount } from './amounts';
 import { soonestFirst, dateLine } from './dates';
+import { joinMeta } from './kitchenList';
 import { useToday } from './useToday';
 
 /** The size of the chevron that says a row opens something. */
@@ -73,7 +74,7 @@ export function PurchaseList({ ingredientId, storage }: PurchaseListProps) {
             <View style={styles.main}>
               <Text style={[type.body, { color: colors.ink }]}>{formatAmount(batch)}</Text>
               <Text style={[type.subhead, { color: colors.inkMuted }]}>
-                {dateLine(batch.use_by, batch.date_source, today)}
+                {joinMeta([batch.spot, dateLine(batch.use_by, batch.date_source, today)])}
               </Text>
             </View>
             <SymbolView name="chevron.right" size={CHEVRON_SIZE} tintColor={colors.inkMuted} />
