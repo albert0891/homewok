@@ -122,18 +122,20 @@ describe('addPurchase', () => {
 });
 
 describe('addStaple', () => {
-  it('adds a staple that the household has', () => {
-    expect(addStaple(household(), ' Fish  sauce ', id(900))).toEqual({
+  it('adds a staple at its level, with its place', () => {
+    expect(
+      addStaple(household(), { name: ' Fish  sauce ', status: 'low', storage: 'pantry' }, id(900)),
+    ).toEqual({
       ingredients: [
         {
           id: id(900),
           name: 'Fish sauce',
           tracking: 'level',
-          status: 'have',
+          status: 'low',
           usual_amount: null,
           usual_unit: null,
           usual_label: null,
-          usual_storage: null,
+          usual_storage: 'pantry',
           usual_spot: null,
         },
       ],
@@ -146,7 +148,7 @@ describe('addStaple', () => {
     const bag = batch({ id: id(105), ingredient_id: rice.id });
     const data = household({ ingredients: [rice], batches: [bag] });
 
-    const changes = addStaple(data, 'rice', id(900));
+    const changes = addStaple(data, { name: 'rice', status: 'have', storage: null }, id(900));
 
     expect(changes.ingredients?.[0]).toMatchObject({ id: rice.id, name: 'Rice', tracking: 'level', status: 'have' });
     expect(changes.removeBatches).toEqual([bag.id]);

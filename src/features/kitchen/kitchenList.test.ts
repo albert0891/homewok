@@ -162,6 +162,18 @@ describe('kitchenSections', () => {
     ]);
   });
 
+  it("shows a staple's place on its second line, and keeps it under Staples", () => {
+    const oysterSauce = staple({ id: id(8), name: 'Oyster sauce', usual_storage: 'fridge' });
+
+    expect(kitchenSections(household({ ingredients: [oysterSauce] }), today)).toEqual([
+      {
+        id: 'staples',
+        title: 'Staples',
+        data: [expect.objectContaining({ name: 'Oyster sauce', meta: 'Fridge', amount: 'Have' })],
+      },
+    ]);
+  });
+
   it('does not list a food that has nothing left', () => {
     const data = household({ ingredients: [tofu, pork], batches: [batch({ ingredient_id: tofu.id })] });
 

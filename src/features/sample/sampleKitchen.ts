@@ -3,7 +3,7 @@
  * show its button, in the Settings sheet.
  *
  * The foods are data. Each purchase goes in through the same rule as a food added by
- * hand (addPurchase), and each staple through addStaple and setStatus, so the sample
+ * hand (addPurchase), and each staple through addStaple at its level, so the sample
  * can only hold rows the app itself could make. Dates are counted from the day it is
  * loaded, so something is always about to expire.
  */
@@ -18,7 +18,6 @@ import {
   findIngredient,
   type Purchase,
   sameName,
-  setStatus,
 } from '@/features/kitchen/stock';
 
 /** One purchase in the sample. */
@@ -123,13 +122,11 @@ export function loadSampleKitchen(data: HouseholdData, today: Day, newId: () => 
     kitchen = applyChanges(kitchen, addPurchase(kitchen, toPurchase(sample, today), newIds));
   }
 
-  // Each staple is added the way the app adds one, then set to its level.
+  // Each staple is added the way the app adds one, at its level. A place the household
+  // gave a starter staple stays.
   for (const sample of SAMPLE_STAPLES) {
-    kitchen = applyChanges(kitchen, addStaple(kitchen, sample.name, newId()));
-    const staple = findIngredient(kitchen, sample.name);
-    if (staple) {
-      kitchen = applyChanges(kitchen, setStatus(kitchen, staple.id, sample.status));
-    }
+    const storage = findIngredient(kitchen, sample.name)?.usual_storage ?? null;
+    kitchen = applyChanges(kitchen, addStaple(kitchen, { ...sample, storage }, newId()));
   }
 
   // One action holds it all: whatever now differs from the household as it was.

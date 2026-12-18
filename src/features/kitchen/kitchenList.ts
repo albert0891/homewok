@@ -3,7 +3,7 @@
  * storage place and one for staples, with one row per food.
  */
 import type { Batch, HouseholdData, Ingredient, StapleStatus } from '@/data/rows';
-import { type StorageId, STORAGES } from '@/data/storages';
+import { type StorageId, STORAGES, storageOf } from '@/data/storages';
 
 import { formatTotal } from './amounts';
 import { dateNote, type Day, soonestFirst } from './dates';
@@ -88,7 +88,10 @@ function foodRows(data: HouseholdData, storage: StorageId, today: Day): KitchenR
     .map((food) => foodRow(food.ingredient, food.batches, storage, today));
 }
 
-/** Staples by name. They show have, low, or out, and never a date. */
+/**
+ * Staples by name. They show have, low, or out, and never a date. A staple's place is
+ * only its second line: it stays under Staples wherever it is kept.
+ */
 function stapleRows(data: HouseholdData): KitchenRow[] {
   return data.ingredients
     .filter((ingredient) => ingredient.tracking === 'level')
@@ -97,7 +100,7 @@ function stapleRows(data: HouseholdData): KitchenRow[] {
       key: ingredient.id,
       ingredientId: ingredient.id,
       name: ingredient.name,
-      meta: null,
+      meta: ingredient.usual_storage && storageOf(ingredient.usual_storage).label,
       pill: null,
       warning: null,
       amount: STATUS_LABELS[ingredient.status ?? 'have'],

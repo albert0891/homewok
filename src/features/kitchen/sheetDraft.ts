@@ -3,12 +3,16 @@
  * far, and what Save does. The same sheet adds a purchase (HW-12) and changes one
  * opened from its Kitchen row (HW-13).
  *
+ * A new food is asked how it is kept track of: Weight, Volume, Count, or Staple
+ * (HW-64, HW-66). A staple has a level and an optional place instead of an amount, a
+ * date, and a price.
+ *
  * Nothing here knows any food. A food the household knows brings its usual purchase,
  * the last one added. The units and their one-tap amounts come from units.ts, and
  * the date estimates from storages.ts.
  */
 import type { Changes } from '@/data/changes';
-import type { Batch, HouseholdData, Ingredient } from '@/data/rows';
+import type { Batch, HouseholdData, Ingredient, StapleStatus } from '@/data/rows';
 import { DEFAULT_STORAGE, type StorageId } from '@/data/storages';
 import { fromBase, type Kind, type UnitId, unitOf, unitsOfKind } from '@/data/units';
 
@@ -21,13 +25,23 @@ import {
   findIngredient,
   type Purchase,
   renameFood,
+  addStaple,
 } from './stock';
 
 /** An amount as the person sees it: 1.5 with 'lb'. */
 type Amount = { quantity: number; unit: UnitId };
 
+/** How a food is kept track of: by weight, volume, or count, or as a staple ('level'). */
+export type Tracking = Ingredient['tracking'];
+
 /** How a new food is kept track of until the person picks another kind (HW-67). */
 export const NEW_FOOD_KIND: Kind = 'weight';
+
+/** A new staple is assumed to be on hand. */
+const NEW_STAPLE_LEVEL: StapleStatus = 'have';
+
+/** A staple's place that the person cleared, by tapping the picked one again. */
+export const NO_PLACE = 'none';
 
 /** The highest price the field takes, in cents: $99,999.99. */
 const MAX_PRICE_CENTS = 9_999_999;
@@ -36,17 +50,20 @@ const MAX_PRICE_CENTS = 9_999_999;
 const PRICE_PATTERN = /^(\d+\.?\d{0,2}|\.\d{1,2})$/;
 
 /**
- * What the person has typed and tapped. An amount, a storage, or a date that is still
- * null was not touched, so it follows the food: the purchase being changed, the food's
- * usual purchase, or the defaults for a new one.
+ * What the person has typed and tapped. An amount, a level, a storage, or a date that
+ * is still null was not touched, so it follows the food: the purchase being changed,
+ * the food's usual purchase, or the defaults for a new one.
  */
 export type Draft = {
   name: string;
   /** How a new food is kept track of, once the person has picked it. */
-  kind: Kind | null;
+  kind: Tracking | null;
   /** Kept with the unit it was set in, since the number means nothing without it. */
   amount: Amount | null;
-  storage: StorageId | null;
+  /** A staple's Have, Low, or Out. */
+  level: StapleStatus | null;
+  /** NO_PLACE only for a staple whose place was cleared. A food always has a storage. */
+  storage: StorageId | typeof NO_PLACE | null;
   /** A date picked with a chip or the calendar. */
   date: Day | null;
   /** The price as typed, without the "$". Empty means no price. */
@@ -57,13 +74,14 @@ export const EMPTY_DRAFT: Draft = {
   name: '',
   kind: null,
   amount: null,
+  level: null,
   storage: null,
   date: null,
   price: '',
 };
 
-/** Everything the sheet shows for a draft, and what Save keeps. */
-export type Sheet = Amount & {
+/** What every sheet shows, a food's or a staple's. */
+type SheetBase = {
   /** The name as it is saved, without extra spaces. */
   name: string;
   /**
@@ -76,18 +94,33 @@ export type Sheet = Amount & {
    * How a new food is kept track of: the choice the sheet shows. Null for a food the
    * household knows, which keeps its own kind, so the sheet shows no choice.
    */
-  kind: Kind | null;
-  /** The units to choose from. With only one, as for a counted food, there is no unit control. */
-  units: UnitId[];
-  /** A counted food's own word, such as "block". */
-  label: string | null;
-  storage: StorageId;
-  useBy: Day;
-  /** 'estimated' while the date is the app's guess. */
-  dateSource: Batch['date_source'];
-  /** The price in cents, none, or a field the app cannot read. */
-  priceCents: number | null | 'unreadable';
+  kind: Tracking | null;
 };
+
+/** What the sheet shows for a food with an amount, and what Save keeps. */
+export type FoodSheet = SheetBase &
+  Amount & {
+    tracking: Kind;
+    /** The units to choose from. With only one, as for a counted food, there is no unit control. */
+    units: UnitId[];
+    /** A counted food's own word, such as "block". */
+    label: string | null;
+    storage: StorageId;
+    useBy: Day;
+    /** 'estimated' while the date is the app's guess. */
+    dateSource: Batch['date_source'];
+    /** The price in cents, none, or a field the app cannot read. */
+    priceCents: number | null | 'unreadable';
+  };
+
+/** What the sheet shows for a staple: its level, and where it is kept if anywhere. */
+export type StapleSheet = SheetBase & {
+  tracking: 'level';
+  level: StapleStatus;
+  storage: StorageId | null;
+};
+
+export type Sheet = FoodSheet | StapleSheet;
 
 /** Why Save did nothing. `taken` names the food that already has the name. */
 export type Problem = { kind: 'name' } | { kind: 'price' } | { kind: 'taken'; name: string };
@@ -122,32 +155,30 @@ export function draftFor(food: Ingredient, batch: Batch): Draft {
     name: food.name,
     kind: null,
     amount: { quantity: fromBase(batch.amount, batch.unit), unit: batch.unit },
+    level: null,
     storage: batch.storage,
     date: null,
     price: priceText(batch.price_cents),
   };
 }
 
-/**
- * The kind of the food, or of a new one, as picked. A staple is offered the choice of
- * a new food for now, as it was offered a new food's units before; HW-66 shows its
- * level instead.
- */
-function kindFor(
+/** How the food is kept track of, or a new one as picked. */
+function trackingFor(
   food: Ingredient | undefined,
-  picked: Kind | null,
-): { kind: Kind; known: boolean } {
-  if (food === undefined || food.tracking === 'level') {
-    return { kind: picked ?? NEW_FOOD_KIND, known: false };
+  picked: Tracking | null,
+): { tracking: Tracking; known: boolean } {
+  if (food === undefined) {
+    return { tracking: picked ?? NEW_FOOD_KIND, known: false };
   }
-  return { kind: food.tracking, known: true };
+  return { tracking: food.tracking, known: true };
 }
 
 /**
  * A new food's kind, picked in the sheet. The amount starts again at 1 of the kind's
- * first unit, since a number means nothing in another kind's unit; the rest stays.
+ * first unit, since a number means nothing in another kind's unit; the rest stays,
+ * the storage too, so a place someone tapped is kept both ways.
  */
-export function pickKind(draft: Draft, kind: Kind): Draft {
+export function pickKind(draft: Draft, kind: Tracking): Draft {
   return { ...draft, kind, amount: null };
 }
 
@@ -188,7 +219,7 @@ function dateFor(
   storage: StorageId,
   today: Day,
   editing: Batch | undefined,
-): Pick<Sheet, 'useBy' | 'dateSource'> {
+): Pick<FoodSheet, 'useBy' | 'dateSource'> {
   if (draft.date !== null) {
     return { useBy: draft.date, dateSource: 'use_by' };
   }
@@ -211,18 +242,30 @@ export function sheetFor(
 ): Sheet {
   const name = cleanName(draft.name);
   const food = foodFor(data, name, editing);
-  const { kind, known } = kindFor(food, draft.kind);
-  const units = unitsOfKind(kind).map((unit) => unit.id);
+  const { tracking, known } = trackingFor(food, draft.kind);
+  // Only a new food is asked. Changing a purchase never turns it into another kind.
+  const base = { name, food, kind: known || editing ? null : tracking };
+
+  if (tracking === 'level') {
+    return {
+      ...base,
+      tracking,
+      level: draft.level ?? food?.status ?? NEW_STAPLE_LEVEL,
+      // A staple's place starts empty: a food's default Fridge is not carried over.
+      storage: draft.storage === NO_PLACE ? null : (draft.storage ?? food?.usual_storage ?? null),
+    };
+  }
+
+  const units = unitsOfKind(tracking).map((unit) => unit.id);
   const { quantity, unit } = amountFor(food, units, draft.amount);
-  const storage = draft.storage ?? food?.usual_storage ?? DEFAULT_STORAGE;
+  const picked = draft.storage === NO_PLACE ? null : draft.storage;
+  const storage = picked ?? food?.usual_storage ?? DEFAULT_STORAGE;
   // Only a counted food has a word, and a new one has none yet.
   const label = editing ? editing.label : (food?.usual_label ?? null);
 
   return {
-    name,
-    food,
-    // Only a new food is asked. Changing a purchase never turns it into another kind.
-    kind: known || editing ? null : kind,
+    ...base,
+    tracking,
     units,
     quantity,
     unit,
@@ -240,7 +283,7 @@ export function stepped({ quantity, unit }: Amount, direction: 1 | -1): number {
 }
 
 /** The purchase on the sheet, or what is missing before it can be saved. */
-function purchaseFrom(sheet: Sheet): Purchase | Problem {
+function purchaseFrom(sheet: FoodSheet): Purchase | Problem {
   if (sheet.name === '') {
     return { kind: 'name' };
   }
@@ -259,12 +302,22 @@ function purchaseFrom(sheet: Sheet): Purchase | Problem {
   };
 }
 
-/** What Save does when adding: a new purchase, of a new food or of the one with that name. */
+/**
+ * What Save does when adding: a new purchase, of a new food or of the one with that
+ * name. For a staple, it adds it, or saves the level and place of the one it names.
+ */
 export function addFrom(
   data: HouseholdData,
   sheet: Sheet,
   newIds: { ingredient: string; batch: string },
 ): Saved {
+  if (sheet.tracking === 'level') {
+    if (sheet.name === '') {
+      return { problem: { kind: 'name' } };
+    }
+    const entry = { name: sheet.name, status: sheet.level, storage: sheet.storage };
+    return { changes: addStaple(data, entry, newIds.ingredient) };
+  }
   const purchase = purchaseFrom(sheet);
   if ('kind' in purchase) {
     return { problem: purchase };
@@ -278,6 +331,10 @@ export function addFrom(
  * food's usual purchase stays as it was: only adding a purchase sets it.
  */
 export function editFrom(data: HouseholdData, sheet: Sheet, editing: Batch): Saved {
+  if (sheet.tracking === 'level') {
+    // A staple has no purchases, since adding one turns it into a food (addPurchase).
+    throw new Error('A purchase was opened as a staple');
+  }
   const purchase = purchaseFrom(sheet);
   if ('kind' in purchase) {
     return { problem: purchase };
