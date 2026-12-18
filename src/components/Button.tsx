@@ -24,10 +24,21 @@ type ButtonProps = {
   variant?: Variant;
   /** While true, the button fades and ignores presses. */
   busy?: boolean;
+  /**
+   * A text button that starts at the left edge, in line with the field above it,
+   * such as Add amount (design/components/ShoppingRow.md).
+   */
+  inline?: boolean;
 };
 
 /** The capsule button from the design system. */
-export function Button({ label, onPress, variant = 'secondary', busy = false }: ButtonProps) {
+export function Button({
+  label,
+  onPress,
+  variant = 'secondary',
+  busy = false,
+  inline = false,
+}: ButtonProps) {
   const look = looks(useColors())[variant];
 
   return (
@@ -38,6 +49,7 @@ export function Button({ label, onPress, variant = 'secondary', busy = false }: 
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
+        inline && styles.inline,
         { backgroundColor: look.fill, borderColor: look.outline },
         (pressed || busy) && styles.dimmed,
       ]}>
@@ -55,6 +67,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  inline: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: 0,
   },
   label: {
     textAlign: 'center',

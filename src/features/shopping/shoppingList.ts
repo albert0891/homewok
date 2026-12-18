@@ -32,6 +32,14 @@ type Added = {
   already: boolean;
 };
 
+/** The item already on the list for this name: the same name, or the same food. */
+export function listedItem(data: HouseholdData, name: string): ShoppingItem | undefined {
+  const known = findIngredient(data, name);
+  return data.items.find(
+    (row) => sameName(row.name, name) || (known !== undefined && row.ingredient_id === known.id),
+  );
+}
+
 /** Adds a thing to buy. The same food is never listed twice. */
 export function addItem(data: HouseholdData, entry: NewItem, newId: string, now: string): Added {
   const name = cleanName(entry.name);
@@ -39,13 +47,11 @@ export function addItem(data: HouseholdData, entry: NewItem, newId: string, now:
     return { changes: {}, already: false };
   }
 
-  const known = findIngredient(data, name);
-  const onList = data.items.some(
-    (row) => sameName(row.name, name) || (known !== undefined && row.ingredient_id === known.id),
-  );
-  if (onList) {
+  if (listedItem(data, name)) {
     return { changes: {}, already: true };
   }
+
+  const known = findIngredient(data, name);
 
   const amount =
     entry.quantity && entry.unit
@@ -126,7 +132,8 @@ export function buyItem(
   }
 
   const known =
-    data.ingredients.find((row) => row.id === item.ingredient_id) ?? findIngredient(data, item.name);
+    data.ingredients.find((row) => row.id === item.ingredient_id) ??
+    findIngredient(data, item.name);
 
   if (known?.tracking === 'level') {
     return {
@@ -172,18 +179,32 @@ export type ShoppingRow = {
   name: string;
   /** "1 lb" or "2 blocks", when the person gave an amount. */
   amount: string | null;
+  /** A staple shows "Staple" where a food shows its amount. */
+  staple: boolean;
 };
 
 /** The list in the order things were added. */
 export function shoppingRows(data: HouseholdData): ShoppingRow[] {
   return [...data.items]
     .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id))
-    .map((item) => ({
-      id: item.id,
-      name: item.name,
-      amount:
-        item.amount !== null && item.unit !== null
-          ? formatAmount({ amount: item.amount, unit: item.unit, label: item.label, is_estimate: false })
-          : null,
-    }));
+    .map((item) => {
+      // An item listed before its food was known points at no food, so the name is tried too.
+      const food =
+        data.ingredients.find((row) => row.id === item.ingredient_id) ??
+        findIngredient(data, item.name);
+      return {
+        id: item.id,
+        name: item.name,
+        amount:
+          item.amount !== null && item.unit !== null
+            ? formatAmount({
+                amount: item.amount,
+                unit: item.unit,
+                label: item.label,
+                is_estimate: false,
+              })
+            : null,
+        staple: food?.tracking === 'level',
+      };
+    });
 }

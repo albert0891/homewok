@@ -10,23 +10,21 @@ import {
   Text,
   type TextInputInstance,
   useColorScheme,
-  useWindowDimensions,
   View,
 } from 'react-native';
 
 import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
 import { SegmentedControl } from '@/components/SegmentedControl';
-import { Stepper } from '@/components/Stepper';
 import { TextField } from '@/components/TextField';
 import { Title } from '@/components/Title';
 import type { Changes } from '@/data/changes';
 import { useHousehold, useSaveChanges } from '@/data/household';
 import { type StorageId, STORAGES } from '@/data/storages';
-import { type UnitId, unitOf } from '@/data/units';
-import { space, STACKED_TEXT_SCALE, type, useColors } from '@/theme/theme';
+import type { UnitId } from '@/data/units';
+import { space, type, useColors } from '@/theme/theme';
 
-import { formatQuantity } from './amounts';
+import { AMOUNT_KIND_OPTIONS, AmountRow } from './AmountRow';
 import { STATUS_LABELS } from './kitchenList';
 import { addDays, DATE_CHIPS, type Day, toDate, toDay, dateLine } from './dates';
 import {
@@ -40,7 +38,6 @@ import {
   pickStorage as pickFoodStorage,
   type Problem,
   sheetFor,
-  stepped,
   type Tracking,
 } from './sheetDraft';
 import { removeBatch } from './stock';
@@ -60,9 +57,7 @@ const STORAGE_OPTIONS = STORAGES.map((storage) => ({ value: storage.id, label: s
 
 /** How a new food is kept track of. */
 const KIND_OPTIONS: readonly { value: Tracking; label: string }[] = [
-  { value: 'weight', label: 'Weight' },
-  { value: 'volume', label: 'Volume' },
-  { value: 'count', label: 'Count' },
+  ...AMOUNT_KIND_OPTIONS,
   { value: 'level', label: 'Staple' },
 ];
 
@@ -71,9 +66,6 @@ const LEVEL_OPTIONS = (['have', 'low', 'out'] as const).map((level) => ({
   value: level,
   label: STATUS_LABELS[level],
 }));
-
-/** Amounts closer than this are the same, so a one-tap amount shows as picked. */
-const SAME_AMOUNT = 1e-9;
 
 /** What the sheet says under a field when Save cannot go through. */
 const PROBLEM_TEXT = {
@@ -107,8 +99,6 @@ export function EditSheet({ batchId }: EditSheetProps) {
   const { data } = useHousehold();
   const save = useSaveChanges();
   const today = useToday();
-  // With very large text, the unit control goes under the stepper instead of beside it.
-  const stacked = useWindowDimensions().fontScale >= STACKED_TEXT_SCALE;
   const editing =
     batchId === undefined ? undefined : data?.batches.find((row) => row.id === batchId);
   const [draft, setDraft] = useState<Draft>(() => {
@@ -287,39 +277,13 @@ export function EditSheet({ batchId }: EditSheetProps) {
           onChange={(level) => change({ level })}
         />
       ) : (
-        <>
-          <View style={stacked ? styles.amountStacked : styles.amount}>
-            <Stepper
-              label="Amount"
-              value={formatQuantity(sheet.quantity, sheet.unit, sheet.label)}
-              canLess={stepped(sheet, -1) < sheet.quantity}
-              onLess={() => setAmount(stepped(sheet, -1), sheet.unit)}
-              onMore={() => setAmount(stepped(sheet, 1), sheet.unit)}
-            />
-            {/* A counted food shows its own word in the stepper instead, so it has no unit control. */}
-            {sheet.units.length > 1 && (
-              <View style={!stacked && styles.units}>
-                <SegmentedControl
-                  options={sheet.units.map((id) => ({ value: id, label: unitOf(id).name }))}
-                  selected={sheet.unit}
-                  // The number stays, in the new unit.
-                  onChange={(unit) => setAmount(sheet.quantity, unit)}
-                />
-              </View>
-            )}
-          </View>
-
-          <View style={styles.chips}>
-            {unitOf(sheet.unit).chips.map((quantity) => (
-              <Chip
-                key={quantity}
-                label={formatQuantity(quantity, sheet.unit, sheet.label)}
-                selected={Math.abs(quantity - sheet.quantity) < SAME_AMOUNT}
-                onPress={() => setAmount(quantity, sheet.unit)}
-              />
-            ))}
-          </View>
-        </>
+        <AmountRow
+          quantity={sheet.quantity}
+          unit={sheet.unit}
+          units={sheet.units}
+          label={sheet.label}
+          onChange={setAmount}
+        />
       )}
 
       {/* A staple's place is optional, and it is only shown under its name. */}
@@ -442,20 +406,6 @@ const styles = StyleSheet.create({
     paddingTop: space[8],
     paddingBottom: space[6],
     gap: space[3],
-  },
-  // The stepper keeps its size, and the unit control takes the rest of the line.
-  amount: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[3],
-  },
-  // With very large text, each gets a line: the stepper as wide as it needs, and the
-  // unit control the full width.
-  amountStacked: {
-    gap: space[3],
-  },
-  units: {
-    flex: 1,
   },
   chips: {
     flexDirection: 'row',

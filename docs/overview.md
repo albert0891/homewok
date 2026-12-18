@@ -89,7 +89,7 @@ flowchart LR
     subgraph features["features/"]
         auth["auth<br/>sign-in, the session"]
         kitchen["kitchen<br/>Kitchen list, edit sheet,<br/>stock, amount, date rules"]
-        shopping["shopping<br/>shopping list rules,<br/>its screen later in M2"]
+        shopping["shopping<br/>shopping list rules,<br/>the list and Add to list"]
         settings["settings<br/>the Settings sheet"]
         sample["sample<br/>sample kitchen,<br/>development builds only"]
         quick["quick add, Recent chips<br/>M3"]

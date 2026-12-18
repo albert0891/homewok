@@ -31,7 +31,7 @@ import {
 } from './stock';
 
 /** An amount as the person sees it: 1.5 with 'lb'. */
-type Amount = { quantity: number; unit: UnitId };
+export type Amount = { quantity: number; unit: UnitId };
 
 /** How a food is kept track of: by weight, volume, or count, or as a staple ('level'). */
 export type Tracking = Ingredient['tracking'];
@@ -243,7 +243,7 @@ export function pickKind(draft: Draft, kind: Tracking): Draft {
  * The amount to show: the one the person set, as long as the food takes its unit; else
  * the food's usual purchase; else 1 of the first unit offered.
  */
-function amountFor(food: Ingredient | undefined, units: UnitId[], set: Amount | null): Amount {
+export function amountFor(food: Ingredient | undefined, units: UnitId[], set: Amount | null): Amount {
   if (set && units.includes(set.unit)) {
     return set;
   }

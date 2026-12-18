@@ -172,6 +172,9 @@ The code is in two languages, and each rule lives in only one of them (2026-11-1
   - **A new food's kind:** the add form shows only the name and Add amount. Add amount shows Weight, Volume, and Count with the amount, as the edit sheet does. With no amount, checking the item off follows the rule already in `buyItem`: the food's usual purchase, or about one piece for a food nobody knows. Passed over: always asking the kind, which slows down a list meant to be quick, and never asking it, which would not reuse the edit sheet's amount row as `HW-67` decided.
   - **A food already on the list:** Save shows "Eggs is already on the list." under the name and saves nothing, as a rename to a taken name does; the row opens to change its amount. Passed over: replacing the listed amount, which overwrites it unseen, and jumping to the listed item's sheet, which changes the screen under the person.
   - Drawn along with them and approved: the amount at the right of a row, "Staple" for a staple, an "Add to list" button in the empty state, a "No amount" button to take an amount away again, a known staple's line "A staple. Checking it off sets it back to Have.", and no storage, spot, or date on the list's forms.
+- **Two cases chosen while building `HW-19` (2026-12-18):**
+  - **No amount stays.** Once No amount is tapped, the sheet keeps no amount, whatever name is typed after, until Add amount is tapped again: what the person last chose wins. Passed over: filling in each known name's last amount again, which undoes a choice the person made.
+  - **A row before its taps.** The rows draw the round check from the start, but neither the check nor the row does anything until `HW-18` (check off) and `HW-65` (change sheet) land, so those cards only add the taps and the layout never changes. Passed over: leaving the check out until `HW-18`.
 
 ### Planned Dinner
 
