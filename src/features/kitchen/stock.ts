@@ -39,7 +39,11 @@ export function findIngredient(data: HouseholdData, name: string): Ingredient | 
 }
 
 /** A food the household has not seen before, with nothing remembered about it yet. */
-export function newIngredient(id: string, name: string, tracking: Ingredient['tracking']): Ingredient {
+export function newIngredient(
+  id: string,
+  name: string,
+  tracking: Ingredient['tracking'],
+): Ingredient {
   return {
     id,
     name: cleanName(name),
@@ -115,16 +119,25 @@ export function addPurchase(
   return { ingredients: [ingredient], batches: [batch] };
 }
 
+/** What the edit sheet collects for a staple. */
+export type StapleEntry = {
+  name: string;
+  status: StapleStatus;
+  /** Where it is kept, if the person said. It is only shown, under the staple's name. */
+  storage: StorageId | null;
+};
+
 /**
- * Adds a staple, which the household is assumed to have. A staple only has a level
- * (have, low, out), so a counted food that becomes one drops its purchases.
+ * Adds a staple, or saves the level and place of one the household knows. A staple only
+ * has a level (have, low, out), so a counted food that becomes one drops its purchases.
  */
-export function addStaple(data: HouseholdData, name: string, newId: string): Changes {
-  const known = findIngredient(data, name);
+export function addStaple(data: HouseholdData, entry: StapleEntry, newId: string): Changes {
+  const known = findIngredient(data, entry.name);
   const ingredient: Ingredient = {
-    ...(known ?? newIngredient(newId, name, 'level')),
+    ...(known ?? newIngredient(newId, entry.name, 'level')),
     tracking: 'level',
-    status: 'have',
+    status: entry.status,
+    usual_storage: entry.storage,
   };
 
   return {

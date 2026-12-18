@@ -10,14 +10,15 @@ type Option<Value extends string> = { value: Value; label: string };
 type SegmentedControlProps<Value extends string> = {
   /** Two to four of them. */
   options: readonly Option<Value>[];
-  selected: Value;
+  /** Null for none, which only a staple's place allows. */
+  selected: Value | null;
   onChange: (value: Value) => void;
 };
 
 /**
  * A row of two to four choices with one of them on: how a new food is kept track of,
- * the unit, and the storage place in the edit sheet
- * (design/components/SegmentedControl.md).
+ * the unit, a staple's level, and the storage place in the edit sheet
+ * (design/components/SegmentedControl.md). A staple's place may have none on.
  */
 export function SegmentedControl<Value extends string>({
   options,

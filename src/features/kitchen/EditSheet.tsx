@@ -20,11 +20,12 @@ import { Stepper } from '@/components/Stepper';
 import { TextField } from '@/components/TextField';
 import { Title } from '@/components/Title';
 import { useHousehold, useSaveChanges } from '@/data/household';
-import { STORAGES } from '@/data/storages';
-import { type Kind, type UnitId, unitOf } from '@/data/units';
+import { type StorageId, STORAGES } from '@/data/storages';
+import { type UnitId, unitOf } from '@/data/units';
 import { space, STACKED_TEXT_SCALE, type, useColors } from '@/theme/theme';
 
 import { formatQuantity } from './amounts';
+import { STATUS_LABELS } from './kitchenList';
 import { addDays, DATE_CHIPS, type Day, toDate, toDay, dateLine } from './dates';
 import {
   addFrom,
@@ -32,10 +33,12 @@ import {
   draftFor,
   EMPTY_DRAFT,
   editFrom,
+  NO_PLACE,
   pickKind,
   type Problem,
   sheetFor,
   stepped,
+  type Tracking,
 } from './sheetDraft';
 import { useToday } from './useToday';
 
@@ -48,12 +51,19 @@ const PRICE_LENGTH = 10;
 /** Fridge, Freezer, and Pantry, in the Kitchen list's order. */
 const STORAGE_OPTIONS = STORAGES.map((storage) => ({ value: storage.id, label: storage.label }));
 
-/** How a new food is kept track of. Staple joins them in HW-66. */
-const KIND_OPTIONS: readonly { value: Kind; label: string }[] = [
+/** How a new food is kept track of. */
+const KIND_OPTIONS: readonly { value: Tracking; label: string }[] = [
   { value: 'weight', label: 'Weight' },
   { value: 'volume', label: 'Volume' },
   { value: 'count', label: 'Count' },
+  { value: 'level', label: 'Staple' },
 ];
+
+/** A staple's Have, Low, and Out, with the words its Kitchen row shows. */
+const LEVEL_OPTIONS = (['have', 'low', 'out'] as const).map((level) => ({
+  value: level,
+  label: STATUS_LABELS[level],
+}));
 
 /** Amounts closer than this are the same, so a one-tap amount shows as picked. */
 const SAME_AMOUNT = 1e-9;
@@ -119,14 +129,19 @@ export function EditSheet({ batchId }: EditSheetProps) {
   }
 
   const sheet = sheetFor(data, draft, today, editing);
-  const less = stepped(sheet, -1);
+  const isStaple = sheet.tracking === 'level';
 
   function change(fields: Partial<Draft>) {
     setDraft((current) => ({ ...current, ...fields }));
   }
 
-  function setAmount(quantity: number, unit: UnitId = sheet.unit) {
+  function setAmount(quantity: number, unit: UnitId) {
     change({ amount: { quantity, unit } });
+  }
+
+  function pickStorage(storage: StorageId) {
+    // A staple's place is optional: tapping the picked one again clears it.
+    change({ storage: isStaple && storage === sheet.storage ? NO_PLACE : storage });
   }
 
   function pickDate(day: Day) {
@@ -195,94 +210,111 @@ export function EditSheet({ batchId }: EditSheetProps) {
         />
       )}
 
-      <View style={stacked ? styles.amountStacked : styles.amount}>
-        <Stepper
-          label="Amount"
-          value={formatQuantity(sheet.quantity, sheet.unit, sheet.label)}
-          canLess={less < sheet.quantity}
-          onLess={() => setAmount(less)}
-          onMore={() => setAmount(stepped(sheet, 1))}
+      {sheet.tracking === 'level' ? (
+        <SegmentedControl
+          options={LEVEL_OPTIONS}
+          selected={sheet.level}
+          onChange={(level) => change({ level })}
         />
-        {/* A counted food shows its own word in the stepper instead, so it has no unit control. */}
-        {sheet.units.length > 1 && (
-          <View style={!stacked && styles.units}>
-            <SegmentedControl
-              options={sheet.units.map((id) => ({ value: id, label: unitOf(id).name }))}
-              selected={sheet.unit}
-              // The number stays, in the new unit.
-              onChange={(unit) => setAmount(sheet.quantity, unit)}
+      ) : (
+        <>
+          <View style={stacked ? styles.amountStacked : styles.amount}>
+            <Stepper
+              label="Amount"
+              value={formatQuantity(sheet.quantity, sheet.unit, sheet.label)}
+              canLess={stepped(sheet, -1) < sheet.quantity}
+              onLess={() => setAmount(stepped(sheet, -1), sheet.unit)}
+              onMore={() => setAmount(stepped(sheet, 1), sheet.unit)}
             />
+            {/* A counted food shows its own word in the stepper instead, so it has no unit control. */}
+            {sheet.units.length > 1 && (
+              <View style={!stacked && styles.units}>
+                <SegmentedControl
+                  options={sheet.units.map((id) => ({ value: id, label: unitOf(id).name }))}
+                  selected={sheet.unit}
+                  // The number stays, in the new unit.
+                  onChange={(unit) => setAmount(sheet.quantity, unit)}
+                />
+              </View>
+            )}
           </View>
-        )}
-      </View>
 
-      <View style={styles.chips}>
-        {unitOf(sheet.unit).chips.map((quantity) => (
-          <Chip
-            key={quantity}
-            label={formatQuantity(quantity, sheet.unit, sheet.label)}
-            selected={Math.abs(quantity - sheet.quantity) < SAME_AMOUNT}
-            onPress={() => setAmount(quantity)}
-          />
-        ))}
-      </View>
-
-      <SegmentedControl
-        options={STORAGE_OPTIONS}
-        selected={sheet.storage}
-        onChange={(storage) => change({ storage })}
-      />
-
-      <Text style={[type.body, { color: colors.ink }]}>
-        {dateLine(sheet.useBy, sheet.dateSource, today)}
-      </Text>
-      <View style={styles.chips}>
-        {DATE_CHIPS.map((chip) => {
-          const day = addDays(today, chip.days);
-          return (
-            <Chip
-              key={chip.label}
-              label={chip.label}
-              selected={sheet.dateSource !== 'estimated' && sheet.useBy === day}
-              onPress={() => pickDate(day)}
-            />
-          );
-        })}
-        <Chip
-          label="Pick a date"
-          selected={calendarOpen}
-          onPress={() => setCalendarOpen((open) => !open)}
-        />
-      </View>
-      {calendarOpen && (
-        <DateTimePicker
-          value={toDate(sheet.useBy)}
-          mode="date"
-          display="inline"
-          accentColor={colors.accent}
-          themeVariant={scheme === 'dark' ? 'dark' : 'light'}
-          onValueChange={(_event, date) => pickDate(toDay(date))}
-        />
+          <View style={styles.chips}>
+            {unitOf(sheet.unit).chips.map((quantity) => (
+              <Chip
+                key={quantity}
+                label={formatQuantity(quantity, sheet.unit, sheet.label)}
+                selected={Math.abs(quantity - sheet.quantity) < SAME_AMOUNT}
+                onPress={() => setAmount(quantity, sheet.unit)}
+              />
+            ))}
+          </View>
+        </>
       )}
 
-      <View style={styles.price}>
-        <Text style={[type.body, { color: colors.ink }]}>$</Text>
-        <View style={styles.priceField}>
-          <TextField
-            ref={priceField}
-            defaultValue={draft.price}
-            onChangeText={(price) => {
-              change({ price });
-              setProblem(null);
-            }}
-            placeholder="Price (optional)"
-            accessibilityLabel="Price in dollars, optional"
-            keyboardType="decimal-pad"
-            maxLength={PRICE_LENGTH}
-          />
-        </View>
-      </View>
-      {problem?.kind === 'price' && <ProblemText problem={problem} />}
+      {/* A staple's place is optional, and it is only shown under its name. */}
+      {isStaple && (
+        <Text style={[type.footnote, styles.placeLabel, { color: colors.inkMuted }]}>
+          Where it’s kept (optional)
+        </Text>
+      )}
+      <SegmentedControl options={STORAGE_OPTIONS} selected={sheet.storage} onChange={pickStorage} />
+
+      {/* A staple has no date and no price. */}
+      {sheet.tracking !== 'level' && (
+        <>
+          <Text style={[type.body, { color: colors.ink }]}>
+            {dateLine(sheet.useBy, sheet.dateSource, today)}
+          </Text>
+          <View style={styles.chips}>
+            {DATE_CHIPS.map((chip) => {
+              const day = addDays(today, chip.days);
+              return (
+                <Chip
+                  key={chip.label}
+                  label={chip.label}
+                  selected={sheet.dateSource !== 'estimated' && sheet.useBy === day}
+                  onPress={() => pickDate(day)}
+                />
+              );
+            })}
+            <Chip
+              label="Pick a date"
+              selected={calendarOpen}
+              onPress={() => setCalendarOpen((open) => !open)}
+            />
+          </View>
+          {calendarOpen && (
+            <DateTimePicker
+              value={toDate(sheet.useBy)}
+              mode="date"
+              display="inline"
+              accentColor={colors.accent}
+              themeVariant={scheme === 'dark' ? 'dark' : 'light'}
+              onValueChange={(_event, date) => pickDate(toDay(date))}
+            />
+          )}
+
+          <View style={styles.price}>
+            <Text style={[type.body, { color: colors.ink }]}>$</Text>
+            <View style={styles.priceField}>
+              <TextField
+                ref={priceField}
+                defaultValue={draft.price}
+                onChangeText={(price) => {
+                  change({ price });
+                  setProblem(null);
+                }}
+                placeholder="Price (optional)"
+                accessibilityLabel="Price in dollars, optional"
+                keyboardType="decimal-pad"
+                maxLength={PRICE_LENGTH}
+              />
+            </View>
+          </View>
+          {problem?.kind === 'price' && <ProblemText problem={problem} />}
+        </>
+      )}
 
       <Button variant="primary" label="Save" onPress={handleSave} />
     </ScrollView>
@@ -333,5 +365,9 @@ const styles = StyleSheet.create({
   },
   priceField: {
     flex: 1,
+  },
+  // The label sits closer to its control than the gap between rows.
+  placeLabel: {
+    marginBottom: -space[2],
   },
 });
