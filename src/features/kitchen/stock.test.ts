@@ -1,5 +1,5 @@
 import { applyChanges } from '@/data/changes';
-import { batch, household, id, ingredient, staple } from '@/data/testRows';
+import { batch, household, id, ingredient, item, staple } from '@/data/testRows';
 import { toBase } from '@/data/units';
 
 import {
@@ -199,17 +199,29 @@ describe('renameFood', () => {
   const data = household({ ingredients: [tofu, pork] });
 
   it('gives the food its new name', () => {
-    expect(renameFood(data, tofu.id, '  Tofu ')).toEqual({ changes: { ingredients: [{ ...tofu, name: 'Tofu' }] } });
+    expect(renameFood(data, tofu.id, '  Tofu ')).toEqual({
+      changes: { ingredients: [{ ...tofu, name: 'Tofu' }], items: [] },
+    });
   });
 
   it('lets a food change only its capitals', () => {
     expect(renameFood(data, pork.id, 'Ground Pork')).toEqual({
-      changes: { ingredients: [{ ...pork, name: 'Ground Pork' }] },
+      changes: { ingredients: [{ ...pork, name: 'Ground Pork' }], items: [] },
     });
   });
 
-  it('refuses a name that another food has', () => {
-    expect(renameFood(data, tofu.id, 'ground pork')).toEqual({ problem: 'taken' });
+  it("gives the food's shopping items the new name too", () => {
+    const tofuItem = item({ id: id(201), ingredient_id: tofu.id, name: 'Tofuu' });
+    const other = item({ id: id(202), ingredient_id: null, name: 'Tofuu' });
+    const withItems = household({ ingredients: [tofu, pork], items: [tofuItem, other] });
+
+    expect(renameFood(withItems, tofu.id, 'Tofu')).toEqual({
+      changes: { ingredients: [{ ...tofu, name: 'Tofu' }], items: [{ ...tofuItem, name: 'Tofu' }] },
+    });
+  });
+
+  it('refuses a name that another food has, and says which food has it', () => {
+    expect(renameFood(data, tofu.id, 'ground pork')).toEqual({ problem: 'taken', name: 'Ground pork' });
   });
 
   it('refuses an empty name', () => {

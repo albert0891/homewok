@@ -2,7 +2,7 @@ import { usePathname, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef } from 'react';
 
 /** The routes that are shown as sheets (src/app/_layout.tsx). */
-type SheetPath = '/add-food' | '/settings';
+type SheetPath = '/add-food' | '/settings' | '/purchase' | '/purchases';
 
 /**
  * Returns a function that opens a sheet once. `router.push` adds a new screen on every
@@ -25,12 +25,12 @@ export function useOpenSheet() {
   }, [pathname]);
 
   return useCallback(
-    (path: SheetPath) => {
+    (path: SheetPath, params?: Record<string, string>) => {
       if (pushed.current || pathname === path) {
         return;
       }
       pushed.current = true;
-      router.push(path);
+      router.push({ pathname: path, params });
     },
     [pathname, router],
   );

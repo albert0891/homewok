@@ -21,6 +21,8 @@ export type KitchenRow = {
   warning: string | null;
   /** On the right: "1½ lb", "~2 blocks", or a staple's "Have". */
   amount: string;
+  /** The purchases a tap opens, soonest first. A staple has none. */
+  batchIds: string[];
 };
 
 /** A section in the shape React Native's SectionList takes. */
@@ -62,6 +64,7 @@ function foodRow(ingredient: Ingredient, batches: Batch[], storage: StorageId, t
     pill: note.type === 'soon' ? note.text : null,
     warning: note.type === 'past' ? note.text : null,
     amount: formatTotal(batches),
+    batchIds: batches.map((batch) => batch.id),
   };
 }
 
@@ -98,6 +101,7 @@ function stapleRows(data: HouseholdData): KitchenRow[] {
       pill: null,
       warning: null,
       amount: STATUS_LABELS[ingredient.status ?? 'have'],
+      batchIds: [],
     }));
 }
 

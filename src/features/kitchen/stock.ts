@@ -163,12 +163,16 @@ export function editBatch(data: HouseholdData, batchId: string, edit: BatchEdit)
   };
 }
 
-/** Renames a food, or says why not: the name is empty, or another food has it. */
+/**
+ * Renames a food, or says why not: the name is empty, or another food has it, and
+ * then which one. Only the name changes, since purchases point to the food and not to
+ * its name. The food's shopping items show its name, so they take the new one too.
+ */
 export function renameFood(
   data: HouseholdData,
   ingredientId: string,
   name: string,
-): { changes: Changes } | { problem: 'empty' | 'taken' } {
+): { changes: Changes } | { problem: 'empty' } | { problem: 'taken'; name: string } {
   const cleaned = cleanName(name);
   if (cleaned === '') {
     return { problem: 'empty' };
@@ -176,11 +180,21 @@ export function renameFood(
 
   const other = findIngredient(data, cleaned);
   if (other && other.id !== ingredientId) {
-    return { problem: 'taken' };
+    return { problem: 'taken', name: other.name };
   }
 
   const ingredient = data.ingredients.find((row) => row.id === ingredientId);
-  return { changes: ingredient ? { ingredients: [{ ...ingredient, name: cleaned }] } : {} };
+  if (!ingredient) {
+    return { changes: {} };
+  }
+  return {
+    changes: {
+      ingredients: [{ ...ingredient, name: cleaned }],
+      items: data.items
+        .filter((item) => item.ingredient_id === ingredientId)
+        .map((item) => ({ ...item, name: cleaned })),
+    },
+  };
 }
 
 /**
@@ -272,7 +286,9 @@ export function deductFood(
   ingredientId: string,
   used: Used,
 ): { changes: Changes; usedUp: boolean } {
-  const batches = soonestFirst(data.batches.filter((batch) => batch.ingredient_id === ingredientId));
+  const batches = soonestFirst(
+    data.batches.filter((batch) => batch.ingredient_id === ingredientId),
+  );
   const taken = takeFrom(batches, used);
 
   return {
@@ -303,7 +319,11 @@ export function removeFood(ingredientId: string): Changes {
 }
 
 /** Sets a staple to have, low, or out. */
-export function setStatus(data: HouseholdData, ingredientId: string, status: StapleStatus): Changes {
+export function setStatus(
+  data: HouseholdData,
+  ingredientId: string,
+  status: StapleStatus,
+): Changes {
   const ingredient = data.ingredients.find((row) => row.id === ingredientId);
   if (ingredient?.tracking !== 'level') {
     return {};

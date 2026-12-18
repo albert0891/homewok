@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import {
   ActivityIndicator,
+  Pressable,
   SectionList,
   StyleSheet,
   Text,
@@ -33,6 +34,20 @@ export function KitchenScreen() {
   // The + in the title row and the empty kitchen's button both open the edit sheet.
   const addFood = { label: 'Add food', onPress: () => openSheet('/add-food') };
 
+  // A row with one purchase opens it. A row with several lists them first. A staple's
+  // row opens nothing yet: its sheet comes with HW-17 and HW-66.
+  function openRow(row: KitchenRow, section: KitchenSection) {
+    const [only, ...others] = row.batchIds;
+    if (only === undefined) {
+      return;
+    }
+    if (others.length === 0) {
+      openSheet('/purchase', { batch: only });
+    } else {
+      openSheet('/purchases', { ingredient: row.ingredientId, storage: section.id });
+    }
+  }
+
   // With nothing to list, the screen is laid out like the other tabs' empty states,
   // centered in the same place.
   if (sections.length === 0) {
@@ -54,6 +69,7 @@ export function KitchenScreen() {
             section={section}
             first={index === 0}
             last={index === section.data.length - 1}
+            onOpen={() => openRow(item, section)}
           />
         )}
         ItemSeparatorComponent={Divider}
@@ -122,24 +138,30 @@ type FoodRowProps = {
   /** The first and last rows round the group's corners. */
   first: boolean;
   last: boolean;
+  onOpen: () => void;
 };
 
 /** One food: its name and meta line on the left; the pill or warning and the amount on the right. */
-function FoodRow({ row, section, first, last }: FoodRowProps) {
+function FoodRow({ row, section, first, last, onOpen }: FoodRowProps) {
   const colors = useColors();
   const stacked = useWindowDimensions().fontScale >= STACKED_TEXT_SCALE;
   // A staple's Have, Low, or Out is quieter than a real amount.
   const amountColor = section.id === 'staples' ? colors.inkMuted : colors.ink;
 
+  const opens = row.batchIds.length > 0;
+
   return (
-    <View
+    <Pressable
       // VoiceOver reads the row as one item, in the order it is shown.
       accessible
       accessibilityLabel={rowLabel(row)}
-      style={[
+      // A row that opens nothing is not a button, and is not "dimmed" either.
+      accessibilityRole={opens ? 'button' : undefined}
+      onPress={opens ? onOpen : undefined}
+      style={({ pressed }) => [
         styles.row,
         stacked && styles.stackedRow,
-        { backgroundColor: colors.surface },
+        { backgroundColor: pressed && opens ? colors.canvas : colors.surface },
         first && styles.firstRow,
         last && styles.lastRow,
       ]}>
@@ -160,7 +182,7 @@ function FoodRow({ row, section, first, last }: FoodRowProps) {
         )}
         <Text style={[type.body, styles.amount, { color: amountColor }]}>{row.amount}</Text>
       </View>
-    </View>
+    </Pressable>
   );
 }
 

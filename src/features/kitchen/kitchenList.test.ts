@@ -61,6 +61,7 @@ describe('kitchenSections', () => {
         pill: 'Tomorrow',
         warning: null,
         amount: '2 blocks',
+        batchIds: [id(101)],
       },
     ]);
   });
@@ -109,6 +110,8 @@ describe('kitchenSections', () => {
 
     expect(rows).toHaveLength(1);
     expect(rows?.[0]).toMatchObject({ amount: '3 blocks', meta: '2 purchases, use by Fri, Nov 20', pill: null });
+    // Tapping the row lists its purchases, soonest first.
+    expect(rows?.[0]?.batchIds).toEqual([id(102), id(101)]);
   });
 
   it('keeps the count of purchases when the date moves into the pill', () => {
@@ -151,9 +154,9 @@ describe('kitchenSections', () => {
         id: 'staples',
         title: 'Staples',
         data: [
-          { key: id(7), ingredientId: id(7), name: 'Cornstarch', meta: null, pill: null, warning: null, amount: 'Out' },
-          { key: rice.id, ingredientId: rice.id, name: 'Rice', meta: null, pill: null, warning: null, amount: 'Low' },
-          { key: soySauce.id, ingredientId: soySauce.id, name: 'Soy sauce', meta: null, pill: null, warning: null, amount: 'Have' },
+          { key: id(7), ingredientId: id(7), name: 'Cornstarch', meta: null, pill: null, warning: null, amount: 'Out', batchIds: [] },
+          { key: rice.id, ingredientId: rice.id, name: 'Rice', meta: null, pill: null, warning: null, amount: 'Low', batchIds: [] },
+          { key: soySauce.id, ingredientId: soySauce.id, name: 'Soy sauce', meta: null, pill: null, warning: null, amount: 'Have', batchIds: [] },
         ],
       },
     ]);
@@ -175,6 +178,7 @@ describe('rowLabel', () => {
     pill: null,
     warning: null,
     amount: '2 blocks',
+    batchIds: [id(101)],
   };
 
   it('reads the name and the amount', () => {
