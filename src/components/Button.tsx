@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, Text } from 'react-native';
 
 import { type Colors, radius, size, space, type, useColors } from '@/theme/theme';
 
-type Variant = 'primary' | 'secondary' | 'text';
+type Variant = 'primary' | 'secondary' | 'text' | 'destructive';
 
 type Look = { fill: string; outline: string; label: string };
 
@@ -12,6 +12,8 @@ function looks(colors: Colors): Record<Variant, Look> {
     primary: { fill: colors.accent, outline: colors.accent, label: colors.onAccent },
     secondary: { fill: colors.surface, outline: colors.controlBorder, label: colors.ink },
     text: { fill: 'transparent', outline: 'transparent', label: colors.accentInk },
+    // Only for deleting, and the screen asks first (design/components/Button.md).
+    destructive: { fill: 'transparent', outline: 'transparent', label: colors.danger },
   };
 }
 
