@@ -1,7 +1,11 @@
-import { useMemo } from 'react';
+import * as Crypto from 'expo-crypto';
+import { useFocusEffect } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
+  Pressable,
   StyleSheet,
   Text,
   useWindowDimensions,
@@ -11,14 +15,20 @@ import {
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
 import { Screen } from '@/components/Screen';
+import { Toast, type ToastMessage } from '@/components/Toast';
 import { useOpenSheet } from '@/components/useOpenSheet';
-import { type Household, useHousehold } from '@/data/household';
+import { undoChanges } from '@/data/changes';
+import { type Household, useHousehold, useSaveChanges } from '@/data/household';
+import { toDay } from '@/features/kitchen/dates';
 import { radius, size, space, STACKED_TEXT_SCALE, type, useColors } from '@/theme/theme';
 
-import { type ShoppingRow, shoppingRows } from './shoppingList';
+import { buyItem, type ShoppingRow, shoppingRows } from './shoppingList';
 
 /** The round check's size, from the design system's ShoppingRow. */
 const CHECK_SIZE = 28;
+
+/** How long a tapped check shows its tick before the row leaves, in milliseconds. */
+const CHECKED_MS = 300;
 
 /** What a staple shows where a food shows its amount. */
 const STAPLE_WORD = 'Staple';
@@ -28,31 +38,40 @@ type AddAction = { label: string; onPress: () => void };
 /**
  * The Shopping tab (design/components/ShoppingRow.md): one inset group of rows, in the
  * order things were added. Which rows there are, and what each says, is decided in
- * shoppingList.ts. The check and the row draw what HW-18 and HW-65 will make tappable.
+ * shoppingList.ts. Tapping a check moves the item into the Kitchen, with a toast that
+ * can undo it (HW-18). The rest of the row is for HW-65's change sheet.
  */
 export function ShoppingScreen() {
   const household = useHousehold();
   const openSheet = useOpenSheet();
+  const checkOff = useCheckOff(household);
   const { data } = household;
   const rows = useMemo(() => (data ? shoppingRows(data) : []), [data]);
   // The + in the title row and the empty list's button both open the add sheet.
   const addItem = { label: 'Add to list', onPress: () => openSheet('/add-item') };
+  const toast = <Toast toast={checkOff.toast} onHide={checkOff.hideToast} />;
 
   // With nothing to list, the screen is laid out like the other tabs' empty states.
+  // The last item checked off empties the list, and its toast stays over the empty state.
   if (rows.length === 0) {
     return (
-      <Screen title="Shopping" add={addItem}>
+      <Screen title="Shopping" add={addItem} overlay={toast}>
         <NothingToList household={household} addItem={addItem} />
       </Screen>
     );
   }
   return (
-    <Screen title="Shopping" list add={addItem}>
+    <Screen title="Shopping" list add={addItem} overlay={toast}>
       <FlatList
         data={rows}
         keyExtractor={(row) => row.id}
         renderItem={({ item, index }) => (
-          <ItemRow row={item} first={index === 0} last={index === rows.length - 1} />
+          <ItemRow
+            row={item}
+            first={index === 0}
+            last={index === rows.length - 1}
+            onCheck={checkOff.buy}
+          />
         )}
         ItemSeparatorComponent={Divider}
         contentContainerStyle={styles.content}
@@ -62,6 +81,49 @@ export function ShoppingScreen() {
       />
     </Screen>
   );
+}
+
+/**
+ * Checking items off, and the toast that says so. Each check-off is one save: the
+ * purchase and the item's removal together. Undo saves the reverse of exactly that.
+ * A new check-off replaces the toast, so Undo always takes back the latest one, and
+ * leaving the tab hides it.
+ */
+function useCheckOff({ data }: Household) {
+  const save = useSaveChanges();
+  const [toast, setToast] = useState<ToastMessage | null>(null);
+  const hideToast = useCallback(() => setToast(null), []);
+  const toastCount = useRef(0);
+
+  // A check waits a moment before it is bought, so it reads the rows as they are then.
+  const latest = useRef(data);
+  useEffect(() => {
+    latest.current = data;
+  }, [data]);
+
+  // The cleanup runs when the tab loses focus.
+  useFocusEffect(useCallback(() => hideToast, [hideToast]));
+
+  const buy = useCallback(
+    (itemId: string) => {
+      const before = latest.current;
+      if (!before) {
+        return;
+      }
+      const newIds = { ingredient: Crypto.randomUUID(), batch: Crypto.randomUUID() };
+      const bought = buyItem(before, itemId, newIds, toDay(new Date()));
+      if (!bought) {
+        return;
+      }
+      save(bought.changes);
+      const undo = undoChanges(before, bought.changes);
+      toastCount.current += 1;
+      setToast({ id: toastCount.current, text: bought.toast, onUndo: () => save(undo) });
+    },
+    [save],
+  );
+
+  return { toast, hideToast, buy };
 }
 
 /**
@@ -99,27 +161,57 @@ type ItemRowProps = {
   /** The first and last rows round the group's corners. */
   first: boolean;
   last: boolean;
+  /** Called with the item's id once its check has shown its tick. */
+  onCheck: (itemId: string) => void;
 };
 
 /** One thing to buy: the check, the name, and the amount, or "Staple", at the right. */
-function ItemRow({ row, first, last }: ItemRowProps) {
+function ItemRow({ row, first, last, onCheck }: ItemRowProps) {
   const colors = useColors();
   const stacked = useWindowDimensions().fontScale >= STACKED_TEXT_SCALE;
   const trailing = row.staple ? STAPLE_WORD : row.amount;
+  const [checked, setChecked] = useState(false);
+
+  // The tick shows for a moment, so the tap is seen to land, and then the row leaves.
+  useEffect(() => {
+    if (!checked) {
+      return;
+    }
+    const timer = setTimeout(() => onCheck(row.id), CHECKED_MS);
+    return () => clearTimeout(timer);
+  }, [checked, onCheck, row.id]);
 
   return (
     <View
-      // VoiceOver reads the row as one item, in the order it is shown.
-      accessible
-      accessibilityLabel={[row.name, trailing].filter(Boolean).join(', ')}
       style={[
         styles.row,
         { backgroundColor: colors.surface },
         first && styles.firstRow,
         last && styles.lastRow,
       ]}>
-      <View style={[styles.check, { borderColor: colors.controlBorder }]} />
-      <View style={[styles.main, stacked && styles.stackedMain]}>
+      <Pressable
+        accessibilityRole="checkbox"
+        accessibilityLabel={`Bought ${row.name}`}
+        accessibilityState={{ checked }}
+        disabled={checked}
+        onPress={() => setChecked(true)}
+        // The circle is 28 points; the tap area around it is the full 44.
+        hitSlop={(size.tapTarget - CHECK_SIZE) / 2}
+        style={[
+          styles.check,
+          checked
+            ? { backgroundColor: colors.accent, borderColor: colors.accent }
+            : { borderColor: colors.controlBorder },
+        ]}>
+        {checked && (
+          <SymbolView name="checkmark" size={14} weight="bold" tintColor={colors.onAccent} />
+        )}
+      </Pressable>
+      <View
+        // VoiceOver reads the name and amount as one item, in the order they are shown.
+        accessible
+        accessibilityLabel={[row.name, trailing].filter(Boolean).join(', ')}
+        style={[styles.main, stacked && styles.stackedMain]}>
         <Text style={[type.body, styles.name, { color: colors.ink }]}>{row.name}</Text>
         {trailing && (
           <Text
@@ -182,6 +274,8 @@ const styles = StyleSheet.create({
     height: CHECK_SIZE,
     borderRadius: CHECK_SIZE / 2,
     borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   // The name wraps, and the amount keeps its width, so it never breaks inside a word.
   main: {

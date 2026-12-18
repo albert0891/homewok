@@ -176,6 +176,10 @@ The code is in two languages, and each rule lives in only one of them (2026-11-1
 - **Two cases chosen while building `HW-19` (2026-12-18):**
   - **No amount stays.** Once No amount is tapped, the sheet keeps no amount, whatever name is typed after, until Add amount is tapped again: what the person last chose wins. Passed over: filling in each known name's last amount again, which undoes a choice the person made.
   - **A row before its taps.** The rows draw the round check from the start, but neither the check nor the row does anything until `HW-18` (check off) and `HW-65` (change sheet) land, so those cards only add the taps and the layout never changes. Passed over: leaving the check out until `HW-18`.
+- **Three cases chosen while building `HW-18` (2026-12-18):**
+  - **A staple's toast** says "Soy sauce back to Have", since no purchase is made; a food's says "Ground pork moved to Kitchen". Passed over: the same words for both, which is not what happened.
+  - **The toast stays about 5 seconds,** like Gmail's undo. A new check-off replaces it, so Undo always takes back the latest one, and leaving the tab hides it. Passed over: 8 seconds, which covers the bottom rows for longer, and one toast per item, stacked, which is more code and can cover the list.
+  - **The check fills before the row leaves:** the tapped check shows the `accent` fill and its tick for about 0.3 seconds, as in Apple's Reminders, so the tap is seen to land. Passed over: leaving at once, which never shows the checked state the design draws.
 
 ### Planned Dinner
 

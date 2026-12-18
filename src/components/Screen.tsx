@@ -1,4 +1,4 @@
-import type { PropsWithChildren } from 'react';
+import type { PropsWithChildren, ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -24,6 +24,11 @@ type ScreenProps = PropsWithChildren<{
    * what VoiceOver calls it ("Add food"), and what it opens.
    */
   add?: { label: string; onPress: () => void };
+  /**
+   * Drawn over everything, such as a Toast. It is laid out against the whole screen,
+   * so it does not scroll with the content.
+   */
+  overlay?: ReactNode;
 }>;
 
 /**
@@ -31,7 +36,7 @@ type ScreenProps = PropsWithChildren<{
  * the gear that opens Settings. The gear sits in the same place on every tab, so
  * nobody has to remember which tab has it, and a tab's + goes to its left.
  */
-export function Screen({ title, list = false, add, children }: ScreenProps) {
+export function Screen({ title, list = false, add, overlay, children }: ScreenProps) {
   const colors = useColors();
   const openSheet = useOpenSheet();
 
@@ -58,6 +63,7 @@ export function Screen({ title, list = false, add, children }: ScreenProps) {
           {children}
         </ScrollView>
       )}
+      {overlay}
     </SafeAreaView>
   );
 }

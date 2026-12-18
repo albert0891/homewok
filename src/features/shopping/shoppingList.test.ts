@@ -95,7 +95,7 @@ describe('buyItem', () => {
     const bought = buyItem(household({ items: [pork] }), pork.id, newIds, today);
 
     expect(bought).toEqual({
-      name: 'Ground pork',
+      toast: 'Ground pork moved to Kitchen',
       changes: {
         ingredients: [
           {
@@ -196,6 +196,16 @@ describe('buyItem', () => {
     });
   });
 
+  it('moves a liquid in with its volume', () => {
+    const milk = item({ id: id(201), name: 'Oat milk', amount: toBase(0.5, 'gal'), unit: 'gal' });
+
+    const bought = buyItem(household({ items: [milk] }), milk.id, newIds, today);
+
+    expect(bought?.toast).toBe('Oat milk moved to Kitchen');
+    expect(bought?.changes.ingredients?.[0]).toMatchObject({ tracking: 'volume', usual_unit: 'gal' });
+    expect(bought?.changes.batches?.[0]).toMatchObject({ amount: toBase(0.5, 'gal'), unit: 'gal', storage: 'fridge' });
+  });
+
   it('finds the food by name when the item is not linked to one', () => {
     const tofu = ingredient({ id: id(1), name: 'Tofu' });
     const data = household({ ingredients: [tofu], items: [item({ id: id(201), name: 'TOFU' })] });
@@ -211,7 +221,7 @@ describe('buyItem', () => {
     });
 
     expect(buyItem(data, id(201), newIds, today)).toEqual({
-      name: 'Soy sauce',
+      toast: 'Soy sauce back to Have',
       changes: { ingredients: [{ ...soySauce, status: 'have' }], batches: [], removeItems: [id(201)] },
     });
   });
