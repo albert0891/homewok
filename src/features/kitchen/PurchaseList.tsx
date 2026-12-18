@@ -12,6 +12,7 @@ import { radius, size, space, type, useColors } from '@/theme/theme';
 import { formatAmount } from './amounts';
 import { soonestFirst, dateLine } from './dates';
 import { joinMeta } from './kitchenList';
+import { UsedActions } from './UsedActions';
 import { useToday } from './useToday';
 
 /** The size of the chevron that says a row opens something. */
@@ -27,7 +28,7 @@ type PurchaseListProps = {
  * A Kitchen row with several purchases opens this list first: the food's name, a line
  * saying what the row holds, then one row per purchase, soonest first. Each opens its
  * own edit sheet on top, and Save there comes back here (BottomSheet.md, HW-13).
- * Used some and Used up join the line at the top with HW-15.
+ * Used some and Used up sit under the line at the top and act on all of them (HW-15).
  */
 export function PurchaseList({ ingredientId, storage }: PurchaseListProps) {
   const colors = useColors();
@@ -69,13 +70,16 @@ export function PurchaseList({ ingredientId, storage }: PurchaseListProps) {
     );
   }
 
-  const holds = `In the ${place.label.toLowerCase()}`;
   return (
     <ScrollView contentContainerStyle={styles.sheet} alwaysBounceVertical={false}>
       <Title size="title2">{food.name}</Title>
-      <Text style={[type.subhead, { color: colors.inkMuted }]}>
-        {batches.length > 1 ? `${holds}, ${batches.length} purchases` : holds}
-      </Text>
+      <UsedActions
+        ingredientId={ingredientId}
+        storage={place.id}
+        onUsed={() => {
+          closing.current = true;
+        }}
+      />
 
       <View style={[styles.group, { backgroundColor: colors.canvas }]}>
         {batches.map((batch, index) => (

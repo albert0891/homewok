@@ -41,6 +41,7 @@ import {
   type Tracking,
 } from './sheetDraft';
 import { removeBatch } from './stock';
+import { UsedActions } from './UsedActions';
 import { useToday } from './useToday';
 
 /** The longest food name the database takes. */
@@ -90,7 +91,8 @@ type EditSheetProps = {
  * food (HW-12), and a Kitchen row opens it on one purchase to change it (HW-13). It
  * runs on the phone with no AI call. What it shows is worked out in sheetDraft.ts, and
  * Save goes through the same queue as every change: the Kitchen shows it at once, and
- * a save the database refuses is undone with an alert.
+ * a save the database refuses is undone with an alert. A purchase that is the only one
+ * in its Kitchen row also offers Used some and Used up (HW-15).
  */
 export function EditSheet({ batchId }: EditSheetProps) {
   const colors = useColors();
@@ -128,6 +130,14 @@ export function EditSheet({ batchId }: EditSheetProps) {
 
   const sheet = sheetFor(data, draft, today, editing);
   const isStaple = sheet.tracking === 'level';
+  // Used some and Used up act on a whole Kitchen row. A row with one purchase opens
+  // this sheet, so they are here. A row with several opens their list first, where
+  // they are instead, and a purchase opened from it has neither (BottomSheet.md).
+  const aloneInRow =
+    editing !== undefined &&
+    data?.batches.filter(
+      (row) => row.ingredient_id === editing.ingredient_id && row.storage === editing.storage,
+    ).length === 1;
 
   // The spot field keeps its own text, as the name field does, so it is drawn again
   // (a new key) only when its text is set from outside: by a chip, by a storage that
@@ -259,6 +269,16 @@ export function EditSheet({ batchId }: EditSheetProps) {
         returnKeyType="done"
       />
       {problem && problem.kind !== 'price' && <ProblemText problem={problem} />}
+
+      {editing && aloneInRow && (
+        <UsedActions
+          ingredientId={editing.ingredient_id}
+          storage={editing.storage}
+          onUsed={() => {
+            saved.current = true;
+          }}
+        />
+      )}
 
       {/* Only a new food is asked how it is kept track of. A known food keeps its kind. */}
       {sheet.kind !== null && (

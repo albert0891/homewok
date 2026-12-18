@@ -301,8 +301,9 @@ function takeFrom(batches: Batch[], used: Used): Taken {
 
 /**
  * The deduction rule: takes what was used out of a food, from the purchase with the
- * soonest date first. `usedUp` is true when nothing is left, so the screen can offer
- * "Add to list".
+ * soonest date first. Given a storage, it only takes from the purchases there, as a
+ * Kitchen row's Used some and Used up do. `usedUp` is true when nothing of the food is
+ * left anywhere, so the screen can offer "Add to list".
  *
  * An exact amount is only taken from purchases that measure the same thing: the
  * same kind and, for counted foods, the same word.
@@ -311,15 +312,17 @@ export function deductFood(
   data: HouseholdData,
   ingredientId: string,
   used: Used,
+  storage?: StorageId,
 ): { changes: Changes; usedUp: boolean } {
+  const all = data.batches.filter((batch) => batch.ingredient_id === ingredientId);
   const batches = soonestFirst(
-    data.batches.filter((batch) => batch.ingredient_id === ingredientId),
+    storage === undefined ? all : all.filter((batch) => batch.storage === storage),
   );
   const taken = takeFrom(batches, used);
 
   return {
     changes: { batches: taken.saved, removeBatches: taken.removed },
-    usedUp: batches.length > 0 && taken.removed.length === batches.length,
+    usedUp: all.length > 0 && taken.removed.length === all.length,
   };
 }
 
