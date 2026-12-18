@@ -91,6 +91,7 @@ function toPurchase(sample: SamplePurchase, today: Day): Purchase {
     use_by: addDays(today, sample.days),
     date_source: sample.date_source ?? 'estimated',
     price_cents: null,
+    spot: null,
   };
 }
 

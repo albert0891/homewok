@@ -1,3 +1,4 @@
+import type { Batch } from '@/data/rows';
 import { batch, household, id, ingredient, staple } from '@/data/testRows';
 import { toBase } from '@/data/units';
 
@@ -178,6 +179,40 @@ describe('kitchenSections', () => {
     const data = household({ ingredients: [tofu, pork], batches: [batch({ ingredient_id: tofu.id })] });
 
     expect(kitchenSections(data, today)[0]?.data.map((row) => row.name)).toEqual(['Tofu']);
+  });
+});
+
+describe('a purchase\'s spot on its row', () => {
+  function rowOf(batches: Batch[]): KitchenRow | undefined {
+    return kitchenSections(household({ ingredients: [pork], batches }), today)[0]?.data[0];
+  }
+
+  it('starts the quiet line with the spot', () => {
+    expect(
+      rowOf([batch({ ingredient_id: pork.id, storage: 'freezer', spot: 'Drawer 2', use_by: '2026-11-20', date_source: 'use_by', ...pound(1) })])
+        ?.meta,
+    ).toBe('Drawer 2, use by Fri, Nov 20');
+  });
+
+  it('shows the spot alone beside a use-soon pill or a past-date warning', () => {
+    expect(rowOf([batch({ ingredient_id: pork.id, spot: 'Drawer 2', use_by: '2026-11-13', ...pound(1) })])?.meta).toBe(
+      'Drawer 2',
+    );
+    expect(rowOf([batch({ ingredient_id: pork.id, spot: 'Drawer 2', use_by: '2026-11-10', ...pound(1) })])?.meta).toBe(
+      'Drawer 2',
+    );
+  });
+
+  it('shows a spot that all the purchases share, and none when they differ', () => {
+    const first = { ingredient_id: pork.id, storage: 'freezer', use_by: '2026-11-20', date_source: 'use_by', ...pound(1) } as const;
+    const second = { ...first, id: id(102), use_by: '2026-11-25' };
+
+    expect(rowOf([batch({ ...first, spot: 'Drawer 2' }), batch({ ...second, spot: 'Drawer 2' })])?.meta).toBe(
+      'Drawer 2, 2 purchases, use by Fri, Nov 20',
+    );
+    expect(rowOf([batch({ ...first, spot: 'Drawer 2' }), batch({ ...second, spot: null })])?.meta).toBe(
+      '2 purchases, use by Fri, Nov 20',
+    );
   });
 });
 

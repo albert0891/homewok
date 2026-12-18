@@ -21,11 +21,13 @@ import { type Day, estimateUseBy } from './dates';
 import {
   addPurchase,
   cleanName,
+  cleanSpot,
   editBatch,
   findIngredient,
   type Purchase,
   renameFood,
   addStaple,
+  sameName,
 } from './stock';
 
 /** An amount as the person sees it: 1.5 with 'lb'. */
@@ -68,6 +70,8 @@ export type Draft = {
   date: Day | null;
   /** The price as typed, without the "$". Empty means no price. */
   price: string;
+  /** The spot as typed or tapped. Empty means none; null means it was not touched. */
+  spot: string | null;
 };
 
 export const EMPTY_DRAFT: Draft = {
@@ -78,6 +82,7 @@ export const EMPTY_DRAFT: Draft = {
   storage: null,
   date: null,
   price: '',
+  spot: null,
 };
 
 /** What every sheet shows, a food's or a staple's. */
@@ -111,6 +116,10 @@ export type FoodSheet = SheetBase &
     dateSource: Batch['date_source'];
     /** The price in cents, none, or a field the app cannot read. */
     priceCents: number | null | 'unreadable';
+    /** The spot as it is saved, in a chip's spelling when it matches one, or none. */
+    spot: string | null;
+    /** The spots already used in this storage, offered as chips. */
+    spots: string[];
   };
 
 /** What the sheet shows for a staple: its level, and where it is kept if anywhere. */
@@ -159,7 +168,55 @@ export function draftFor(food: Ingredient, batch: Batch): Draft {
     storage: batch.storage,
     date: null,
     price: priceText(batch.price_cents),
+    spot: batch.spot ?? '',
   };
+}
+
+/**
+ * The spots used in a storage, offered as chips so the spelling stays the same: those
+ * of the purchases there now, and each food's last one when the food is usually kept
+ * there, so a spot is still offered once its food is used up. A to Z, since purchases
+ * keep no time they were added, and each once, whatever its capitals.
+ */
+export function spotsIn(data: HouseholdData | undefined, storage: StorageId): string[] {
+  const used = [
+    ...(data?.batches ?? [])
+      .filter((batch) => batch.storage === storage)
+      .map((batch) => batch.spot),
+    ...(data?.ingredients ?? [])
+      .filter((food) => food.tracking !== 'level' && food.usual_storage === storage)
+      .map((food) => food.usual_spot),
+  ];
+  const spots: string[] = [];
+  for (const spot of used) {
+    if (spot !== null && !spots.some((other) => sameName(other, spot))) {
+      spots.push(spot);
+    }
+  }
+  return spots.sort((a, b) => a.localeCompare(b));
+}
+
+/**
+ * The spot to save: none when empty, else the chip it matches, so "drawer 2" is saved
+ * as the "Drawer 2" already in use, else as typed.
+ */
+function spotFor(typed: string | null, spots: string[]): string | null {
+  const spot = cleanSpot(typed);
+  return spot === null ? null : (spots.find((other) => sameName(other, spot)) ?? spot);
+}
+
+/**
+ * A food's storage, picked in the sheet. A spot not used in the new storage is
+ * cleared, since "Drawer 2" in the freezer means nothing in the fridge.
+ */
+export function pickStorage(
+  data: HouseholdData | undefined,
+  draft: Draft,
+  sheet: FoodSheet,
+  storage: StorageId,
+): Draft {
+  const keep = sheet.spot === null || spotsIn(data, storage).includes(sheet.spot);
+  return { ...draft, storage, spot: keep ? draft.spot : '' };
 }
 
 /** How the food is kept track of, or a new one as picked. */
@@ -262,6 +319,9 @@ export function sheetFor(
   const storage = picked ?? food?.usual_storage ?? DEFAULT_STORAGE;
   // Only a counted food has a word, and a new one has none yet.
   const label = editing ? editing.label : (food?.usual_label ?? null);
+  const spots = spotsIn(data, storage);
+  // The purchase's own spot when changing one, else the food's last one.
+  const startSpot = editing ? editing.spot : (food?.usual_spot ?? null);
 
   return {
     ...base,
@@ -273,6 +333,8 @@ export function sheetFor(
     storage,
     ...dateFor(draft, storage, today, editing),
     priceCents: parsePrice(draft.price),
+    spot: spotFor(draft.spot ?? startSpot, spots),
+    spots,
   };
 }
 
@@ -299,6 +361,7 @@ function purchaseFrom(sheet: FoodSheet): Purchase | Problem {
     use_by: sheet.useBy,
     date_source: sheet.dateSource,
     price_cents: sheet.priceCents,
+    spot: sheet.spot,
   };
 }
 

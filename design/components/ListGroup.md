@@ -3,7 +3,7 @@
 The inset grouped list used for the Kitchen and most other lists: white rounded groups on the `canvas`, one row per food.
 
 - A group is `surface` with `radius-lg`, inset by the `space-4` screen gutter. Rows are at least `row-height` tall, separated by `hairline` dividers, with no divider after the last row.
-- A row has the food name (`body`), an optional meta line (`subhead` in `ink-muted`: batch count or date), an optional `UseSoonPill`, and the amount on the right with tabular numbers.
+- A row has the food name (`body`), an optional meta line (`subhead` in `ink-muted`: the spot, the batch count, and the date, in that order, as in "Drawer 2, 2 purchases, use by Fri, Nov 20"). The spot shows only when every purchase in the row has the same one; beside a pill or warning it stands alone, an optional `UseSoonPill`, and the amount on the right with tabular numbers.
 - One row per food, never one per purchase. Separate purchases (batches) appear when the row is opened.
 - Section headers sit above a group in `title-3` and `ink`, sentence case: "Fridge", "Freezer", "Pantry", "Staples", with `space-6` above and `space-2` below. A header is a size above the food names under it and closer to its own group than to the one before, so it reads as that group's heading, as in iOS's own content lists such as the Files app. Small gray headers suit a settings form, not a list people browse. A header has no outline or capsule: in this app those mean something you can press.
 - Staples show Have, Low, or Out instead of a number, and stay under Staples. A staple's place, when it has one, is its meta line ("Fridge"). Amounts that are guesses start with "~".
