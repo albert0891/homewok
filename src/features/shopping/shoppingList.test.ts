@@ -231,8 +231,23 @@ describe('shoppingRows', () => {
     });
 
     expect(shoppingRows(data)).toEqual([
-      { id: id(201), name: 'Milk', amount: null },
-      { id: id(202), name: 'Tofu', amount: '2 blocks' },
+      { id: id(201), name: 'Milk', amount: null, staple: false },
+      { id: id(202), name: 'Tofu', amount: '2 blocks', staple: false },
     ]);
+  });
+
+  it('marks a staple, found by its food or by its name', () => {
+    const soySauce = staple({ id: id(1), name: 'Soy sauce' });
+    const vinegar = staple({ id: id(2), name: 'Black vinegar' });
+    const data = household({
+      ingredients: [soySauce, vinegar],
+      items: [
+        item({ id: id(201), ingredient_id: soySauce.id, name: 'Soy sauce' }),
+        // Listed before the staple was added, so the item does not point at it.
+        item({ id: id(202), name: 'black vinegar', created_at: '2026-11-12T19:00:00.000Z' }),
+      ],
+    });
+
+    expect(shoppingRows(data).map((row) => row.staple)).toEqual([true, true]);
   });
 });
