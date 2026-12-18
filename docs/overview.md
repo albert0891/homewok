@@ -83,7 +83,7 @@ The arrows carry the main rules from `docs/decisions.md`:
 
 ```mermaid
 %%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}} }%%
-flowchart LR
+flowchart TB
     routes["app/<br/>routes: which<br/>screen is where"]
 
     subgraph features["features/"]
