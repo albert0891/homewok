@@ -61,6 +61,7 @@ describe('kitchenSections', () => {
         meta: null,
         pill: 'Tomorrow',
         warning: null,
+        level: null,
         amount: '2 blocks',
         batchIds: [id(101)],
       },
@@ -147,7 +148,7 @@ describe('kitchenSections', () => {
     ]);
   });
 
-  it('shows staples by name with have, low, or out in place of an amount', () => {
+  it('shows staples by name: a quiet Have in place of an amount, and Low or Out as a pill', () => {
     const data = household({ ingredients: [soySauce, rice, staple({ id: id(7), name: 'Cornstarch', status: 'out' })] });
 
     expect(kitchenSections(data, today)).toEqual([
@@ -155,9 +156,9 @@ describe('kitchenSections', () => {
         id: 'staples',
         title: 'Staples',
         data: [
-          { key: id(7), ingredientId: id(7), name: 'Cornstarch', meta: null, pill: null, warning: null, amount: 'Out', batchIds: [] },
-          { key: rice.id, ingredientId: rice.id, name: 'Rice', meta: null, pill: null, warning: null, amount: 'Low', batchIds: [] },
-          { key: soySauce.id, ingredientId: soySauce.id, name: 'Soy sauce', meta: null, pill: null, warning: null, amount: 'Have', batchIds: [] },
+          { key: id(7), ingredientId: id(7), name: 'Cornstarch', meta: null, pill: null, warning: null, level: 'Out', amount: null, batchIds: [] },
+          { key: rice.id, ingredientId: rice.id, name: 'Rice', meta: null, pill: null, warning: null, level: 'Low', amount: null, batchIds: [] },
+          { key: soySauce.id, ingredientId: soySauce.id, name: 'Soy sauce', meta: null, pill: null, warning: null, level: null, amount: 'Have', batchIds: [] },
         ],
       },
     ]);
@@ -224,6 +225,7 @@ describe('rowLabel', () => {
     meta: null,
     pill: null,
     warning: null,
+    level: null,
     amount: '2 blocks',
     batchIds: [id(101)],
   };
@@ -236,6 +238,13 @@ describe('rowLabel', () => {
     expect(rowLabel({ ...row, meta: '2 purchases', pill: 'Tomorrow' })).toBe(
       'Tofu, 2 purchases, use soon: Tomorrow, 2 blocks',
     );
+  });
+
+  it('reads a staple that is low or out by its level, not as use soon', () => {
+    const lowRow: KitchenRow = { ...row, name: 'Soy sauce', level: 'Low', amount: null, batchIds: [] };
+
+    expect(rowLabel(lowRow)).toBe('Soy sauce, Low');
+    expect(rowLabel({ ...lowRow, meta: 'Pantry', level: 'Out' })).toBe('Soy sauce, Pantry, Out');
   });
 
   it('reads the past-date warning as it is written', () => {

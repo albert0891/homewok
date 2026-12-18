@@ -35,8 +35,12 @@ export function KitchenScreen() {
   const addFood = { label: 'Add food', onPress: () => openSheet('/add-food') };
 
   // A row with one purchase opens it. A row with several lists them first. A staple's
-  // row opens nothing yet: its sheet comes with HW-17 and HW-66.
+  // row opens "Edit staple" (HW-17).
   function openRow(row: KitchenRow, section: KitchenSection) {
+    if (section.id === 'staples') {
+      openSheet('/staple', { ingredient: row.ingredientId });
+      return;
+    }
     const [only, ...others] = row.batchIds;
     if (only === undefined) {
       return;
@@ -148,7 +152,7 @@ function FoodRow({ row, section, first, last, onOpen }: FoodRowProps) {
   // A staple's Have, Low, or Out is quieter than a real amount.
   const amountColor = section.id === 'staples' ? colors.inkMuted : colors.ink;
 
-  const opens = row.batchIds.length > 0;
+  const opens = row.batchIds.length > 0 || section.id === 'staples';
 
   return (
     <Pressable
@@ -170,17 +174,23 @@ function FoodRow({ row, section, first, last, onOpen }: FoodRowProps) {
         {row.meta && <Text style={[type.subhead, { color: colors.inkMuted }]}>{row.meta}</Text>}
       </View>
       <View style={[styles.trailing, stacked && styles.stackedTrailing]}>
-        {row.pill && (
-          <View style={[styles.pill, { backgroundColor: colors.accentTint }]}>
-            <Text style={[type.caption, { color: colors.accentInk }]}>{row.pill}</Text>
-          </View>
+        {/* A use-soon pill, or a staple's Low or Out, which stands out the same way. */}
+        {[row.pill, row.level].map(
+          (text) =>
+            text && (
+              <View key={text} style={[styles.pill, { backgroundColor: colors.accentTint }]}>
+                <Text style={[type.caption, { color: colors.accentInk }]}>{text}</Text>
+              </View>
+            ),
         )}
         {row.warning && (
           <Text style={[type.caption, { color: colors.danger }]}>
             {row.warning}
           </Text>
         )}
-        <Text style={[type.body, styles.amount, { color: amountColor }]}>{row.amount}</Text>
+        {row.amount && (
+          <Text style={[type.body, styles.amount, { color: amountColor }]}>{row.amount}</Text>
+        )}
       </View>
     </Pressable>
   );
