@@ -6,7 +6,7 @@ Last updated: 2026-12-18. Read this page first. It is the zoomed-out view: where
 
 **Goal:** a personal iOS app for one household that keeps track of the kitchen and suggests tonight's dinner from it.
 
-**Now:** between milestones 2 and 3. Every card of milestone 2, Kitchen by hand (epic `HW-5`), is Done since 2026-12-18, and CI passed on the last merged commit. Its review (`HW-78`, in `docs/dev-log.md`) found one step of the Definition of Done still open, the checks on the smallest and largest iPhones and in dark mode (`HW-79`), and after it come the git tag and the Jira release. Next is milestone 3, Quick add (`HW-6`), whose five draft cards wait in the backlog. Milestone 1, Login, is signed off (`HW-4`). Milestones 4 to 6 and the deploy step have their epics and draft cards.
+**Now:** between milestones 2 and 3. Every card of milestone 2, Kitchen by hand (epic `HW-5`), is Done since 2026-12-18, and CI passed on the last merged commit. Its review (`HW-78`, in `docs/dev-log.md`) is the last step: once its pull request is merged and the card is Done, milestone 2 is signed off and gets the git tag `m2-kitchen-by-hand`. Next is milestone 3, Quick add (`HW-6`), whose draft cards wait in the backlog. From milestone 3 on, an exit card closes each milestone. Milestone 1, Login, is signed off (`HW-4`). Milestones 4 to 6 and the deploy step have their epics and draft cards.
 
 How many cards are left changes every day, so it lives in Jira, not here. Each card names it at its start and end, together with the done-when line it serves and the box on the map it touches (`CLAUDE.md`, Working With the User, rule 9).
 
@@ -175,6 +175,8 @@ Summaries of the done-when lines. The full lines are in `docs/spec.md` under Don
 - **Acceptance checks:** a story's Given / When / Then steps, which you try on the Simulator or the phone before moving the card to Done.
 - **Design task:** a card that draws a whole screen, for every kind of food it handles, before the cards that build it are cut.
 - **Backlog and board:** drafts wait in the backlog. Dragging a card onto the board approves it.
+- **Exit card:** the last card in each milestone's epic. Claude reviews the milestone in a docs-only pull request, and you walk through the done-when line once. Moving it to Done signs the milestone off.
+- **Later:** the epic for cards that belong to no milestone yet. Each exit card sorts through it.
 
 ## Where the details are
 
