@@ -1,6 +1,6 @@
 # Homewok v1 Spec
 
-Last updated: 2026-11-24. Status: approved by the user on 2026-11-10. The changes listed at the end were approved on the days shown.
+Last updated: 2026-12-18. Status: approved by the user on 2026-11-10. The changes listed at the end were approved on the days shown.
 
 This is the scope of the first version: what we build, in what order, and how we know each step is done. The reasons and the detailed rules live in `docs/decisions.md`. The visual rules live in the Homewok design system: https://claude.ai/artifact/WCfXhKPjTHYSUJrDqFKe7k
 
@@ -82,7 +82,8 @@ What every milestone needs on top of its own acceptance checks:
 
 - Everything in the milestone's Jira epic is Done, moved there by the user after trying it.
 - CI passes on the last merged commit (from milestone 2 on).
-- Check on the Simulator at the smallest and largest iPhone sizes, in light and dark mode, with large text.
+- Each card is tried on one Simulator. Other iPhone sizes, dark mode, and text sizes are not checked one by one (2026-12-18, `docs/decisions.md`, Device checks).
+- The milestone's exit card is Done: Claude's review in a docs-only pull request, and the user's walk-through of the done-when line (`docs/decisions.md`, Done).
 - Run lint, type check, and tests for pure logic, and the AI server's tests once it exists.
 - Update `docs/dev-log.md`, and say in each pull request what changed, how to try it, and what was not verified.
 - Explain the new code in a walkthrough.
