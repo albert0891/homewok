@@ -62,7 +62,7 @@ Homewok is a personal iOS app for Chinese families in the US. It keeps track of 
 
 ## Motion
 
-- Use the system animations for sheets, tabs, and lists. A bought item slides out of the list. Respect Reduce Motion.
+- Use the system animations for sheets, tabs, and lists; they follow Reduce Motion on their own. A checked-off shopping item shows its tick for a moment, then leaves the list without a slide.
 
 ## Building it in React Native
 
