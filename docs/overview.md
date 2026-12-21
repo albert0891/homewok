@@ -1,12 +1,12 @@
 # Homewok Overview
 
-Last updated: 2026-12-18. Read this page first. It is the zoomed-out view: where the work is, what the parts of Homewok are, and where each milestone lands on them. The details live in the docs linked at the end. This page changes at each milestone sign-off, not with every card.
+Last updated: 2026-12-20. Read this page first. It is the zoomed-out view: where the work is, what the parts of Homewok are, and where each milestone lands on them. The details live in the docs linked at the end. This page changes at each milestone sign-off, not with every card.
 
 ## Where we are
 
 **Goal:** a personal iOS app for one household that keeps track of the kitchen and suggests tonight's dinner from it.
 
-**Now:** between milestones 2 and 3. Every card of milestone 2, Kitchen by hand (epic `HW-5`), is Done since 2026-12-18, and CI passed on the last merged commit. Its review (`HW-78`, in `docs/dev-log.md`) is the last step: once its pull request is merged and the card is Done, milestone 2 is signed off and gets the git tag `m2-kitchen-by-hand`. Next is milestone 3, Quick add (`HW-6`), whose draft cards wait in the backlog. From milestone 3 on, an exit card closes each milestone. Milestone 1, Login, is signed off (`HW-4`). Milestones 4 to 6 and the deploy step have their epics and draft cards.
+**Now:** between milestones 2 and 3. Every card of milestone 2, Kitchen by hand (epic `HW-5`), is Done since 2026-12-18, and CI passed on the last merged commit. Its review (`HW-78`, in `docs/dev-log.md`) is the last step: once its pull request is merged and the card is Done, milestone 2 is signed off and gets the git tag `m2-kitchen-by-hand`. Next is milestone 3, Quick add (`HW-6`), whose draft cards are at the top of the backlog. From milestone 3 on, an exit card closes each milestone. Milestone 1, Login, is signed off (`HW-4`). Milestones 4 to 6 and the deploy step have their epics and draft cards.
 
 How many cards are left changes every day, so it lives in Jira, not here. Each card names it at its start and end, together with the done-when line it serves and the box on the map it touches (`CLAUDE.md`, Working With the User, rule 9).
 
@@ -77,7 +77,7 @@ The arrows carry the main rules from `docs/decisions.md`:
 - The app reads and writes the kitchen data in Supabase directly, and row-level security decides which rows each person sees. Every action is saved with one call to `apply_changes`.
 - Every AI call goes through the AI server. It checks the sign-in, bounds the input, applies the rate limit, and calls Gemini with a time limit and a token cap, so the Gemini key never ships in the app.
 - The AI server only suggests. The app saves what the person confirms through `apply_changes`, so the kitchen still works when the server is down.
-- Account deletion, which App Review requires, is planned as a second Edge Function (`HW-58`, not in a milestone yet).
+- Account deletion, which App Review requires, is planned as a second Edge Function (`HW-58`, in milestone 5).
 
 ### Level 3: inside the iOS app
 
@@ -123,7 +123,7 @@ flowchart TB
 
 - **`app/`** holds the routes: which screen sits where. Route files only do layout.
 - **`features/`** has one folder per feature, with its screens, state, and rules together (`CLAUDE.md`, Engineering Rules, rule 9). A rule is a function that returns Changes and saves nothing itself, so it can be tested on its own.
-- **Between features:** the Kitchen and the Shopping list are two views of the same food, so their folders use each other. Shopping adds a checked-off item through the Kitchen's stock rules and reuses its amount row, and the Kitchen's Used up and a staple saved at Out offer Add to list through Shopping's list rules. The sample kitchen adds its rows through the Kitchen's rules, as a person adding by hand would, and Settings holds Sign out and the sample button. Quick add (milestone 3) and Cooked it (milestone 4) will need the same stock rules; where they should live before then is `HW-80`.
+- **Between features:** the Kitchen and the Shopping list are two views of the same food, so their folders use each other. Shopping adds a checked-off item through the Kitchen's stock rules and reuses its amount row, and the Kitchen's Used up and a staple saved at Out offer Add to list through Shopping's list rules. The sample kitchen adds its rows through the Kitchen's rules, as a person adding by hand would, and Settings holds Sign out and the sample button. Quick add (milestone 3) and Cooked it (milestone 4) will need the same stock rules; where they should live before then is `HW-80`, the first card of milestone 3.
 - **`data/`** is the one way in and out: the rows and their `zod` checks, the units and storages as data, and the offline copy and queue that send each action to `apply_changes`. It asks `auth` who is signed in, so each account gets its own copy on the phone.
 - **`components/`** and **`theme/`** are the design system in code: the shared parts, and the tokens from `design/tokens.json`.
 - **`lib/`** holds the one Supabase client and the check of the values in `.env.local`.
@@ -136,7 +136,7 @@ Summaries of the done-when lines. The full lines are in `docs/spec.md` under Don
 | --------- | ------------------- | ---- | ----------------------- |
 | 1 Login (signed off) | Sign in with Google, stay signed in after reopening the app, and sign out | `HW-4` | The iOS app, Supabase sign-in, and Google; `features/auth` and `features/settings` |
 | 2 Kitchen by hand (cards Done, sign-off open) | Add, edit, use, and delete foods without any AI; a second account sees none of it; checking off a shopping item moves it to the Kitchen with Undo; the amount and date rules have tests | `HW-5` | Supabase's kitchen tables and `apply_changes`; `data/`, `features/kitchen`, `features/shopping`, and `features/sample` |
-| 3 Quick add (next) | A typed list becomes rows in about 3 seconds; unreadable input fails clearly and keeps the text; the server refuses a request without a valid sign-in | `HW-6` | The AI server on the Mac, and Gemini; quick add in the app |
+| 3 Quick add (next) | A typed list becomes rows in about 3 seconds; unreadable input fails clearly and keeps the text; the server refuses a request without a valid sign-in; quick add is scored on a set of real typed lists | `HW-6` | The AI server on the Mac, and Gemini; quick add in the app |
 | 4 Tonight | An idea uses a use-soon food when there is one and never a food to avoid, checked by code; Cooked it updates the Kitchen | `HW-7` | Tonight and Recipes in the app; the `recipes` and `events` tables |
 | – Deploy | Quick add works away from home Wi-Fi; a push that fails the checks deploys nothing; the Gemini key exists only on AWS | `HW-8` | The AI server moves from the Mac to AWS |
 | 5 Setup and notification | One message arrives at the chosen time, and none after Cooked it or Not cooking tonight | `HW-9` | The Edge Function and Apple push; setup in the app; the `settings` table |
@@ -176,7 +176,7 @@ Summaries of the done-when lines. The full lines are in `docs/spec.md` under Don
 - **Design task:** a card that draws a whole screen, for every kind of food it handles, before the cards that build it are cut.
 - **Backlog and board:** drafts wait in the backlog. Dragging a card onto the board approves it.
 - **Exit card:** the last card in each milestone's epic. Claude reviews the milestone in a docs-only pull request, and you walk through the done-when line once. Moving it to Done signs the milestone off.
-- **Later:** the epic for cards that belong to no milestone yet. Each exit card sorts through it.
+- **Later:** the epic (`HW-83`) for cards that belong to no milestone yet. Each exit card sorts through it.
 
 ## Where the details are
 
