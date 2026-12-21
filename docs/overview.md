@@ -6,7 +6,7 @@ Last updated: 2026-12-20. Read this page first. It is the zoomed-out view: where
 
 **Goal:** a personal iOS app for one household that keeps track of the kitchen and suggests tonight's dinner from it.
 
-**Now:** between milestones 2 and 3. Every card of milestone 2, Kitchen by hand (epic `HW-5`), is Done since 2026-12-18, and CI passed on the last merged commit. Its review (`HW-78`, in `docs/dev-log.md`) is the last step: once its pull request is merged and the card is Done, milestone 2 is signed off and gets the git tag `m2-kitchen-by-hand`. Next is milestone 3, Quick add (`HW-6`), whose draft cards are at the top of the backlog. From milestone 3 on, an exit card closes each milestone. Milestone 1, Login, is signed off (`HW-4`). Milestones 4 to 6 and the deploy step have their epics and draft cards.
+**Now:** milestone 3, Quick add (`HW-6`). Its cards are written out and in build order in the backlog (`HW-85`): the AI server first, then one Gemini call that reads a typed list, then a first dinner agent in the terminal, and then the quick add screen and the rest. Its last card is an exit card, which closes the milestone. Milestones 1, Login (`HW-4`), and 2, Kitchen by hand (`HW-5`), are signed off. Milestones 4 to 6 and the deploy step have their epics and draft cards.
 
 How many cards are left changes every day, so it lives in Jira, not here. Each card names it at its start and end, together with the done-when line it serves and the box on the map it touches (`CLAUDE.md`, Working With the User, rule 9).
 
@@ -135,9 +135,9 @@ Summaries of the done-when lines. The full lines are in `docs/spec.md` under Don
 | Milestone | Done when, in short | Epic | What it adds to the map |
 | --------- | ------------------- | ---- | ----------------------- |
 | 1 Login (signed off) | Sign in with Google, stay signed in after reopening the app, and sign out | `HW-4` | The iOS app, Supabase sign-in, and Google; `features/auth` and `features/settings` |
-| 2 Kitchen by hand (cards Done, sign-off open) | Add, edit, use, and delete foods without any AI; a second account sees none of it; checking off a shopping item moves it to the Kitchen with Undo; the amount and date rules have tests | `HW-5` | Supabase's kitchen tables and `apply_changes`; `data/`, `features/kitchen`, `features/shopping`, and `features/sample` |
-| 3 Quick add (next) | A typed list becomes rows in about 3 seconds; unreadable input fails clearly and keeps the text; the server refuses a request without a valid sign-in; quick add is scored on a set of real typed lists | `HW-6` | The AI server on the Mac, and Gemini; quick add in the app |
-| 4 Tonight | An idea uses a use-soon food when there is one and never a food to avoid, checked by code; Cooked it updates the Kitchen | `HW-7` | Tonight and Recipes in the app; the `recipes` and `events` tables |
+| 2 Kitchen by hand (signed off) | Add, edit, use, and delete foods without any AI; a second account sees none of it; checking off a shopping item moves it to the Kitchen with Undo; the amount and date rules have tests | `HW-5` | Supabase's kitchen tables and `apply_changes`; `data/`, `features/kitchen`, `features/shopping`, and `features/sample` |
+| 3 Quick add (now) | A typed list becomes rows in about 3 seconds; unreadable input fails clearly and keeps the text; the server refuses a request without a valid sign-in; quick add is scored on a set of real typed lists; a first dinner agent suggests a dinner in the terminal | `HW-6` | The AI server on the Mac, and Gemini; quick add in the app; the dinner agent, on the server only |
+| 4 Tonight | An idea uses a use-soon food when there is one and never a food to avoid, checked by code; Cooked it updates the Kitchen | `HW-7` | Tonight and Recipes in the app, with the dinner agent behind them; the `recipes` and `events` tables |
 | – Deploy | Quick add works away from home Wi-Fi; a push that fails the checks deploys nothing; the Gemini key exists only on AWS | `HW-8` | The AI server moves from the Mac to AWS |
 | 5 Setup and notification | One message arrives at the chosen time, and none after Cooked it or Not cooking tonight | `HW-9` | The Edge Function and Apple push; setup in the app; the `settings` table |
 | 6 Photos and voice | A typical receipt needs only a few fixes; a table photo finds most of what can be seen; nothing is saved before the review screen | `HW-10` | Photos and voice in the app, read by Gemini through the AI server |
@@ -165,6 +165,12 @@ Summaries of the done-when lines. The full lines are in `docs/spec.md` under Don
 - **`apply_changes`:** the database function that saves one action's Changes, all or nothing. Every save goes through it.
 - **Offline copy and queue:** the household's rows kept on the phone, and the actions waiting to be sent, in order, once the phone is online. Built in milestone 2, but offline is not a goal of v1: without a connection the app is for looking.
 - **Row-level security:** rules inside the database that let each person read and write only their own household's rows.
+- **Address (endpoint):** one thing the AI server can be asked for, such as reading a typed list. `/health` only says that the server is running.
+- **Access token:** the signed text Supabase gives the app at sign-in. The AI server checks it before any AI call.
+- **LLM call:** one question to Gemini and its answer. Quick add makes one for each list.
+- **Agent:** an LLM that decides its own next step. The dinner agent looks things up, one after another, until it can suggest a dinner (The Dinner Agent, in `docs/decisions.md`).
+- **Tool:** a Python function an agent may ask for, such as the foods to use soon. Code runs it and sends back what it found. The dinner agent's tools only read.
+- **Eval set:** typed lists, each with the rows it should become. Quick add is scored on it after a change to the prompt or the model.
 
 ### In the work
 
@@ -176,6 +182,7 @@ Summaries of the done-when lines. The full lines are in `docs/spec.md` under Don
 - **Design task:** a card that draws a whole screen, for every kind of food it handles, before the cards that build it are cut.
 - **Backlog and board:** drafts wait in the backlog. Dragging a card onto the board approves it.
 - **Exit card:** the last card in each milestone's epic. Claude reviews the milestone in a docs-only pull request, and you walk through the done-when line once. Moving it to Done signs the milestone off.
+- **Read closely:** the label `read-closely`, on the cards whose code is worth reading with more care. Each ends with questions to check yourself with.
 - **Later:** the epic (`HW-83`) for cards that belong to no milestone yet. Each exit card sorts through it.
 
 ## Where the details are

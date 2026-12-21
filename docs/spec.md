@@ -54,8 +54,8 @@ Each milestone ends with something usable on the iOS Simulator or the user's pho
 | - | --------- | --------- | ---------- |
 | 1 | Login | Expo project, Supabase project, Google sign-in, stay signed in, sign out, empty tabs | 1 to 2 weeks |
 | 2 | Kitchen by hand | Tables and row-level security, Kitchen list, edit sheet with an optional spot, Used up and Used some, staples, shopping list, sample data button, CI | 2 to 3 weeks |
-| 3 | Quick add | The AI server in Python and FastAPI, run on the Mac, where Gemini turns a typed list into rows, scored on a set of real typed lists. Recent chips, rate limits, and two small extras by hand: typing an exact amount, and a bought item back in its last spot | 2 to 3 weeks |
-| 4 | Tonight | Ideas from stock, recipe page, Cooked it with leftovers, Not tonight, Cook with, planned dinner, cost per serving | 3 weeks |
+| 3 | Quick add | The AI server in Python and FastAPI, run on the Mac, where Gemini turns a typed list into rows, scored on a set of real typed lists. A first dinner agent on that server, tried in the terminal with a made-up kitchen. A use-by date that fits each new food, Recent chips, rate limits, and two small extras by hand: typing an exact amount, and a bought item back in its last spot | 2 to 3 weeks |
+| 4 | Tonight | The dinner agent from milestone 3 gets its screen and the real kitchen: ideas from stock, recipe page, Cooked it with leftovers, Not tonight, Cook with, planned dinner, cost per serving | 3 weeks |
 | – | Deploy | The AI server as a Docker image on AWS, CI/CD that deploys it when the checks pass, and quick add timed again from the phone | 2 to 3 weeks |
 | 5 | Setup and notification | Setup flow, settings, the daily notification and its back-off rules | 1 to 2 weeks |
 | 6 | Photos and voice | Photos of a receipt or of the groceries on a table to rows, with one review screen, aliases, voice through Gemini audio | 3 weeks |
@@ -68,7 +68,7 @@ Each line is a summary. Before a milestone's code starts, Claude turns its line 
 
 1. **Login:** you can sign in with Google on the Simulator, close and reopen the app and still be signed in, and sign out. Lint, type check, and tests pass.
 2. **Kitchen by hand:** you can add, edit, use, and delete foods without any AI, a second account cannot see them, checking a shopping item moves it to the Kitchen with Undo, and the amount and date rules have tests.
-3. **Quick add:** "ground pork 1 lb, 10 eggs" becomes two rows in about 3 seconds with the AI server on the Mac, unreadable input fails with a clear message, and the text is kept when it fails. The server refuses a request without a valid sign-in, and its tests pass. Quick add is scored on a set of 30 to 50 real typed lists, and the scores are in `docs/dev-log.md`.
+3. **Quick add:** "ground pork 1 lb, 10 eggs" becomes two rows in about 3 seconds with the AI server on the Mac, unreadable input fails with a clear message, and the text is kept when it fails. The server refuses a request without a valid sign-in, and its tests pass. Quick add is scored on a set of 30 to 50 real typed lists, and the scores are in `docs/dev-log.md`. A first dinner agent, run in the terminal, suggests a dinner from a made-up kitchen, and code keeps the foods to avoid out of it.
 4. **Tonight:** an idea uses at least one use-soon food when there is one, never includes a food to avoid (checked by code, with tests), and Cooked it updates the Kitchen.
 
 - **Deploy:** quick add works on the phone away from the home Wi-Fi, a push that fails the checks deploys nothing, the Gemini key exists only on AWS, and quick add is timed again from the phone, including the first call after the server has been idle.
@@ -107,7 +107,7 @@ The five doodles in `design/doodles/` cover the login shelf and the empty state 
 ## Open questions
 
 - When to join the Apple Developer Program: at milestone 5 at the latest.
-- The Gemini spending limit: confirmed before milestone 3 (see Still Discussing in `docs/decisions.md`).
+- The Gemini spending limit: confirmed with `HW-33`, before the first real Gemini call (see Still Discussing in `docs/decisions.md`).
 - Which AWS service runs the AI server: chosen at the deploy step.
 
 Decided since the spec was approved:
@@ -121,3 +121,4 @@ Decided since the spec was approved:
 - Table photos (2026-11-16): a photo of the groceries on a table joins receipts in milestone 6, now called Photos and voice.
 - Using food (2026-11-21, reworded 2026-11-24): by hand, a food is marked Used up or Used some in two taps, its row and then the button, and no amount is asked. Used up asks whether to add the food to the shopping list. Exact amounts come off with Cooked it, from the recipe.
 - Milestone 3 (2026-12-20): five backlog cards joined it. Quick add is scored on a set of real typed lists (`HW-82`), which adds a sentence to the done-when line. The other four are small: where the kitchen rules live (`HW-80`), a fuller migration test (`HW-57`), typing an exact amount (`HW-63`), and the last spot on a check-off (`HW-76`).
+- Milestone 3, written out (2026-12-20, `HW-85`): the first version of the dinner agent moved here from milestone 4 (`HW-88`), because the user wants to get familiar with agents early, and it adds a sentence to the done-when line. Two cards were split off to keep each one small: the sign-in check and the daily limit (`HW-86`, from `HW-32`), and reading a typed list on the server (`HW-87`, from `HW-29`). Two more hold work that `docs/decisions.md` asked for and no card had: the whole Add sheet's design (`HW-89`), and a use-by date that fits each new food (`HW-90`).
