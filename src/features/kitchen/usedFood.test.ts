@@ -1,8 +1,8 @@
 import { applyChanges } from '@/data/changes';
 import { batch, household, id, ingredient, item } from '@/data/testRows';
 import { toBase } from '@/data/units';
+import { formatAmount } from '@/rules/amounts';
 
-import { formatAmount } from './amounts';
 import { markRowUsed } from './usedFood';
 
 const milk = ingredient({ id: id(1), name: 'Milk', tracking: 'volume', usual_amount: toBase(0.5, 'gal'), usual_unit: 'gal' });

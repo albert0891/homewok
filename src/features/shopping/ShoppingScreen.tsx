@@ -19,11 +19,11 @@ import { Toast } from '@/components/Toast';
 import { useOpenSheet } from '@/components/useOpenSheet';
 import { undoChanges } from '@/data/changes';
 import { type Household, useHousehold, useSaveChanges } from '@/data/household';
-import { toDay } from '@/features/kitchen/dates';
+import { toDay } from '@/rules/dates';
+import { buyItem, type ShoppingRow, shoppingRows } from '@/rules/shoppingList';
 import { radius, size, space, STACKED_TEXT_SCALE, type, useColors } from '@/theme/theme';
 
 import { hideListToast, showListToast, useListToast } from './listToast';
-import { buyItem, type ShoppingRow, shoppingRows } from './shoppingList';
 
 /** The round check's size, from the design system's ShoppingRow. */
 const CHECK_SIZE = 28;

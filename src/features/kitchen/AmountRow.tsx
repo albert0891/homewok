@@ -4,9 +4,9 @@ import { Chip } from '@/components/Chip';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { Stepper } from '@/components/Stepper';
 import { type Kind, type UnitId, unitOf } from '@/data/units';
+import { formatQuantity } from '@/rules/amounts';
 import { space, STACKED_TEXT_SCALE } from '@/theme/theme';
 
-import { formatQuantity } from './amounts';
 import { stepped } from './sheetDraft';
 
 /** How a new food is kept track of, when it has an amount. The edit sheet adds Staple. */

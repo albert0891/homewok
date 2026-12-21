@@ -3,7 +3,7 @@ import { Alert } from 'react-native';
 
 import type { Changes } from '@/data/changes';
 import type { HouseholdData } from '@/data/rows';
-import { addFoodToList } from '@/features/shopping/shoppingList';
+import { addFoodToList } from '@/rules/shoppingList';
 
 /**
  * "Add Milk to the shopping list?", asked after Used up (HW-15) and after a staple is

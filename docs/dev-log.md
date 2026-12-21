@@ -1,5 +1,12 @@
 # Dev Log
 
+## 2026-12-21
+
+- **The shared kitchen rules moved to `src/rules/` (`HW-80`).** The user chose option 2 on the card. `stock.ts`, `amounts.ts`, `dates.ts`, and `shoppingList.ts` moved there with their tests, and nothing the app does changed. Why is in `docs/decisions.md` (Where Logic Lives), and the level 3 map in `docs/overview.md` has the new box.
+  - Not on the card: Shopping's sheet also took `Amount`, `amountFor`, and `NEW_FOOD_KIND` from the Kitchen's `sheetDraft.ts`. They moved into `amounts.ts` unchanged, since the card asks that no feature uses another one's rules.
+  - Still shared between features, on purpose: the amount row (`AmountRow.tsx`), as the card says, and the Kitchen list's rows (`kitchenList.ts`), which the sample kitchen counts to show what the Kitchen shows.
+  - Verified: `npm run check` passes with 377 tests, the same number as before the move. On the iPhone 18 Pro Simulator the Kitchen and Shopping lists show their dates, amounts, and staples; checking off Eggs added a purchase; deleting that purchase left the older one; and Add to list filled in the last amount. Undo was not tried on the Simulator: the toast went away first. Its tests pass.
+
 ## 2026-12-20
 
 - **Milestone 3's cards written out, and the dinner agent brought forward (`HW-85`, docs only).** The user asked whether the milestone's cards were complete, since it had far fewer than milestone 2, and where its agents were. They were not complete: `HW-29` to `HW-33` had little more than a title, and two pieces of work the docs ask for had no card. And no milestone had an agent, which the user wants to get familiar with.

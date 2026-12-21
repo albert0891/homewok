@@ -1,6 +1,6 @@
 # Homewok Decisions
 
-Last updated: 2026-12-20. This records what has been decided and what is still open. The v1 scope is in `docs/spec.md`, and building started with milestone 1.
+Last updated: 2026-12-21. This records what has been decided and what is still open. The v1 scope is in `docs/spec.md`, and building started with milestone 1.
 
 ## Build Order
 
@@ -107,7 +107,7 @@ The tables are in `supabase/migrations/`. They follow the draft above, with thes
 - **`events` waits for milestone 4,** when Cooked it first needs the history. Nothing in milestones 2 and 3 reads it, and writing it now would make every action two writes that must succeed together. The cost: history starts at milestone 4.
 - **`recipes` and `settings`** wait for milestones 4 and 5.
 - **A purchase can note its spot** (2026-11-17): `batches.spot`, and `ingredients.usual_spot` for the food's last one. They went into the migration file itself, since it had not been applied yet. It was applied on 2026-11-17 (`HW-24`). See Storage and Spots.
-- **The database knows the units, and each name once** (2026-11-18, `HW-60`, in the second migration). `batches.unit`, `ingredients.usual_unit`, and `shopping_items.unit` only take `lb`, `oz`, `fl oz`, `cup`, `gal`, or `count`, like storage and status already did. Before, any unit of 1 to 12 characters got in, and a wrong one such as `lbs` was only caught when the app read the household, so the whole Kitchen failed to load. Now the write is refused, the queue undoes it on screen with its alert, and everything else keeps working. And a unique index on `ingredients (household_id, lower(name))` stops one household from having "Ground pork" and "ground pork". The app already looks for the food before adding one, but two phones offline or a server that writes foods could get past that and split the purchases between two foods. Two households can still each have a food of the same name. The index only matches the app's rule because every path that saves a name saves it cleaned (`cleanName` in `src/features/kitchen/stock.ts`). Merging two foods that slipped past it belongs with family sharing.
+- **The database knows the units, and each name once** (2026-11-18, `HW-60`, in the second migration). `batches.unit`, `ingredients.usual_unit`, and `shopping_items.unit` only take `lb`, `oz`, `fl oz`, `cup`, `gal`, or `count`, like storage and status already did. Before, any unit of 1 to 12 characters got in, and a wrong one such as `lbs` was only caught when the app read the household, so the whole Kitchen failed to load. Now the write is refused, the queue undoes it on screen with its alert, and everything else keeps working. And a unique index on `ingredients (household_id, lower(name))` stops one household from having "Ground pork" and "ground pork". The app already looks for the food before adding one, but two phones offline or a server that writes foods could get past that and split the purchases between two foods. Two households can still each have a food of the same name. The index only matches the app's rule because every path that saves a name saves it cleaned (`cleanName` in `src/rules/stock.ts`). Merging two foods that slipped past it belongs with family sharing.
 - **The cost: a new unit needs a small migration.** It is still one line in `src/data/units.ts`, plus a migration that drops the three unit checks and adds them again with the longer list. New units are rare, and `src/data/units.test.ts` fails until the newest unit checks in `supabase/migrations/` equal `UNITS`.
 
 ### The Offline Copy and the Queue
@@ -143,6 +143,8 @@ Built on 2026-11-17 (`HW-53`). Every screen from `HW-11` on reads and saves thro
 | The dinner agent's limits, and every check on its dinner | Which tool the dinner agent uses next |
 
 The code is in two languages, and each rule lives in only one of them (2026-11-16). Kitchen rules, such as use-soon, deduction, dates, and units, are TypeScript in the app. Checks on what the AI sends back, such as the allergen filter, which foods a recipe may use, and the rate limits, are Python in the AI server. The app sends the server what it has already worked out, such as the use-soon list, so no rule is written twice.
+
+**Rules that more than one feature uses live in `src/rules/`** (chosen by the user on 2026-12-21, `HW-80`): `stock.ts`, `amounts.ts`, `dates.ts`, and `shoppingList.ts`, with their tests. A feature may use `src/rules/` and `src/data/`, and a rule never uses a feature. Before, they sat in `features/kitchen` and `features/shopping`, which used each other's, and quick add and Cooked it would have reached in too. The other choice was to leave them there and write that down, which costs nothing now and more with each feature. A rule only one feature uses stays in that feature, such as the edit sheet's draft in `sheetDraft.ts`, and moves when a second feature needs it. Parts of the screen may still be shared between features, such as the Kitchen's amount row.
 
 ## Feature Design (Draft)
 

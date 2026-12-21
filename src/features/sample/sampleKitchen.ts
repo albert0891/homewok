@@ -11,14 +11,14 @@ import { applyChanges, type Changes, changesBetween } from '@/data/changes';
 import type { Batch, HouseholdData, StapleStatus } from '@/data/rows';
 import type { StorageId } from '@/data/storages';
 import type { UnitId } from '@/data/units';
-import { addDays, type Day } from '@/features/kitchen/dates';
+import { addDays, type Day } from '@/rules/dates';
 import {
   addPurchase,
   addStaple,
   findIngredient,
   type Purchase,
   sameName,
-} from '@/features/kitchen/stock';
+} from '@/rules/stock';
 
 /** One purchase in the sample. */
 type SamplePurchase = {

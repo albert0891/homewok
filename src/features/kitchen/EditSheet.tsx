@@ -23,11 +23,12 @@ import type { HouseholdData } from '@/data/rows';
 import { useHousehold, useSaveChanges } from '@/data/household';
 import { type StorageId, STORAGES } from '@/data/storages';
 import type { UnitId } from '@/data/units';
+import { addDays, DATE_CHIPS, type Day, toDate, toDay, dateLine } from '@/rules/dates';
+import { removeBatch, removeFood } from '@/rules/stock';
 import { space, type, useColors } from '@/theme/theme';
 
 import { AMOUNT_KIND_OPTIONS, AmountRow } from './AmountRow';
 import { STATUS_LABELS } from './kitchenList';
-import { addDays, DATE_CHIPS, type Day, toDate, toDay, dateLine } from './dates';
 import {
   addFrom,
   type Draft,
@@ -45,7 +46,6 @@ import {
   type Tracking,
 } from './sheetDraft';
 import { askToList } from './askToList';
-import { removeBatch, removeFood } from './stock';
 import { UsedActions } from './UsedActions';
 import { useToday } from './useToday';
 

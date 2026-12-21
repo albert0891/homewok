@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 
-import { type Day, toDay } from './dates';
+import { type Day, toDay } from '@/rules/dates';
 
 /**
  * Today's date, for the date rules on screen. It is read again each time the app

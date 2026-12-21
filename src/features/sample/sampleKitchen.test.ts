@@ -1,9 +1,9 @@
 import { applyChanges, changesSchema } from '@/data/changes';
 import type { HouseholdData } from '@/data/rows';
 import { batch, household, id, ingredient, staple } from '@/data/testRows';
-import { addDays, daysUntil } from '@/features/kitchen/dates';
 import { kitchenSections } from '@/features/kitchen/kitchenList';
-import { sameName } from '@/features/kitchen/stock';
+import { addDays, daysUntil } from '@/rules/dates';
+import { sameName } from '@/rules/stock';
 
 import { loadSampleKitchen, SAMPLE_PURCHASES, SAMPLE_STAPLES } from './sampleKitchen';
 

@@ -1,10 +1,17 @@
 /**
- * How amounts are written and stepped: "1½ lb", "~2 blocks", "1 bunch + 3 stalks".
+ * How amounts are written and stepped: "1½ lb", "~2 blocks", "1 bunch + 3 stalks",
+ * and the amount a sheet starts from.
  *
  * Nothing here knows any food. A label such as "block" is only display text.
  */
-import type { Batch } from '@/data/rows';
-import { fromBase, type Unit, type UnitId, unitOf } from '@/data/units';
+import type { Batch, Ingredient } from '@/data/rows';
+import { fromBase, type Kind, type Unit, type UnitId, unitOf } from '@/data/units';
+
+/** An amount as the person sees it: 1.5 with 'lb'. */
+export type Amount = { quantity: number; unit: UnitId };
+
+/** How a new food is kept track of until the person picks another kind (HW-67). */
+export const NEW_FOOD_KIND: Kind = 'weight';
 
 /** Fractions, written the way a recipe card writes them. */
 const FRACTIONS = [
@@ -81,10 +88,10 @@ export function formatQuantity(quantity: number, unitId: UnitId, label: string |
   return word === '' ? formatNumber(quantity) : `${formatNumber(quantity)} ${word}`;
 }
 
-type Amount = Pick<Batch, 'amount' | 'unit' | 'label' | 'is_estimate'>;
+type SavedAmount = Pick<Batch, 'amount' | 'unit' | 'label' | 'is_estimate'>;
 
 /** One amount as text: "1½ lb", "2 blocks", "10". A guess starts with "~". */
-export function formatAmount({ amount, unit: unitId, label, is_estimate }: Amount): string {
+export function formatAmount({ amount, unit: unitId, label, is_estimate }: SavedAmount): string {
   const text = formatQuantity(fromBase(amount, unitId), unitId, label);
   return is_estimate ? `~${text}` : text;
 }
@@ -139,4 +146,19 @@ export function nudge(quantity: number, step: number, direction: 1 | -1): number
     direction === 1 ? Math.floor(steps + tolerance) + 1 : Math.ceil(steps - tolerance) - 1;
 
   return Math.max(next, 1) * step;
+}
+
+/**
+ * The amount to show: the one the person set, as long as the food takes its unit; else
+ * the food's usual purchase; else 1 of the first unit offered.
+ */
+export function amountFor(food: Ingredient | undefined, units: UnitId[], set: Amount | null): Amount {
+  if (set && units.includes(set.unit)) {
+    return set;
+  }
+  const usualUnit = food?.usual_unit;
+  if (food?.usual_amount && usualUnit && units.includes(usualUnit)) {
+    return { quantity: fromBase(food.usual_amount, usualUnit), unit: usualUnit };
+  }
+  return { quantity: 1, unit: units[0] };
 }

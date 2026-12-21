@@ -7,15 +7,16 @@ import type { Changes } from '@/data/changes';
 import type { Batch, HouseholdData, Ingredient, ShoppingItem } from '@/data/rows';
 import { DEFAULT_STORAGE } from '@/data/storages';
 import { fromBase, toBase, type UnitId, unitOf } from '@/data/units';
-import { formatAmount } from '@/features/kitchen/amounts';
-import { type Day, estimateUseBy } from '@/features/kitchen/dates';
+
+import { formatAmount } from './amounts';
+import { type Day, estimateUseBy } from './dates';
 import {
   cleanLabel,
   cleanName,
   findIngredient,
   newIngredient,
   sameName,
-} from '@/features/kitchen/stock';
+} from './stock';
 
 /** What "Add to list" collects. Only the name is needed. */
 export type NewItem = {

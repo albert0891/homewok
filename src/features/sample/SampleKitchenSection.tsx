@@ -3,8 +3,8 @@ import { Alert, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/Button';
 import { type Household, useHousehold, useSaveChanges } from '@/data/household';
-import { type Day, toDay } from '@/features/kitchen/dates';
 import { kitchenSections } from '@/features/kitchen/kitchenList';
+import { type Day, toDay } from '@/rules/dates';
 import { space, type, useColors } from '@/theme/theme';
 
 import { loadSampleKitchen, SAMPLE_FOOD_COUNT } from './sampleKitchen';
