@@ -2,6 +2,11 @@
 
 ## 2026-12-21
 
+- **The AI server exists, and is empty (`HW-32`).** `server/` is a FastAPI app with one address, `/health`, which answers `{"status":"ok"}`. There is no sign-in check (`HW-86`) and no AI (`HW-87`) yet. How to install, start, and test it is part 7 of `docs/setup.md`.
+  - The user chose `uv` over `venv` and `pip` before anything was installed. The tools and the reasons are in `docs/decisions.md` (AI server tools). `httpx2` was not on the card: FastAPI's test client needs it.
+  - Two tests, written first: `/health` answers ok, and an unknown address is a 404. They call the app without starting a server.
+  - CI has a second job, AI server, next to `npm run check`. It installs exactly what `uv.lock` says, then runs Ruff and pytest.
+  - Verified on the Mac: `/health` and `/docs` in a browser, with `/health` tried from the `/docs` page; the server's checks; and `npm run check` with 377 tests. The server listens only on the Mac itself, so a phone cannot reach it yet.
 - **Gemini starts on the free tier (`HW-33`, docs only).** The user asked whether a Google AI subscription or prepaid credits suited them better, then chose to begin with neither. The reasons, and when to move to Prepay, are in `docs/decisions.md` (AI).
   - The card's first steps were confusing: they named the `Homewok` project as if a Gemini plan already existed in it, when it was only made for Google sign-in. The key now gets its own project, `homewok-ai`, and `docs/setup.md` (part 6) has the steps.
   - The key goes into `server/.env.local`, and `git check-ignore` confirms that git ignores it. The spending limits stay proposed until the first payment, and until then Claude asks before every real call.

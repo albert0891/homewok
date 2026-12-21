@@ -1,6 +1,6 @@
 # Setup
 
-One-time setup for running Homewok on the iOS Simulator: Xcode, a Supabase project, Google sign-in, and the `.env.local` file. Do the parts in order. It takes about 30 minutes.
+One-time setup for running Homewok on the iOS Simulator: Xcode, a Supabase project, Google sign-in, and the `.env.local` file. Do the parts in order. It takes about 30 minutes. Part 7 is the AI server, which runs on its own and needs none of the parts before it to start.
 
 Nothing here is pasted into a chat or committed to git. The four values in `.env.local` are public identifiers that ship inside the app. The database password, the Supabase secret key, and the Google client secret stay in a password manager or in the dashboards. The Gemini key (part 6) is a secret too, and sits only in `server/.env.local`.
 
@@ -86,6 +86,49 @@ The AI server uses this key to call Gemini. The app itself never needs it. The k
    ```
 
 Never give the key a name that starts with `EXPO_PUBLIC_`, because Expo builds those values into the app, where anyone can read them. If the key ever ends up in a chat, a screenshot, or a commit, delete it on the API keys page and create a new one.
+
+## 7. The AI server
+
+The server in `server/` is Python. `uv` installs its packages and runs it, as `npm` does for the app. Install `uv` once:
+
+```bash
+brew install uv
+```
+
+Install the server's packages, now and whenever `server/uv.lock` changes. They go into `server/.venv`, which git ignores, and `uv` downloads Python 3.14 if the Mac does not have it.
+
+```bash
+uv sync --directory server
+```
+
+Start the server from the project folder:
+
+```bash
+uv run --directory server uvicorn app.main:app --reload
+```
+
+- http://localhost:8000/health shows `{"status":"ok"}`.
+- http://localhost:8000/docs is FastAPI's own page, which lists every address and lets you try it: open one, then **Try it out** and **Execute**.
+
+`--reload` restarts the server when a file changes. Stop it with Control-C. Only this Mac can reach it, the Simulator included.
+
+Test it. The server does not have to be running:
+
+```bash
+uv run --directory server pytest
+```
+
+Check the code, and put it in the standard format:
+
+```bash
+uv run --directory server ruff check
+```
+
+```bash
+uv run --directory server ruff format
+```
+
+If the server says "Address already in use", another one is still running on port 8000. Stop that one first.
 
 ## When sign-in fails
 
