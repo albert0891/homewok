@@ -2,7 +2,7 @@
 
 One-time setup for running Homewok on the iOS Simulator: Xcode, a Supabase project, Google sign-in, and the `.env.local` file. Do the parts in order. It takes about 30 minutes.
 
-Nothing here is pasted into a chat or committed to git. The four values in `.env.local` are public identifiers that ship inside the app. The database password, the Supabase secret key, and the Google client secret stay in a password manager or in the dashboards.
+Nothing here is pasted into a chat or committed to git. The four values in `.env.local` are public identifiers that ship inside the app. The database password, the Supabase secret key, and the Google client secret stay in a password manager or in the dashboards. The Gemini key (part 6) is a secret too, and sits only in `server/.env.local`.
 
 ## 1. Xcode
 
@@ -71,6 +71,21 @@ npx expo prebuild --platform ios --clean
 ```bash
 npm run ios
 ```
+
+## 6. Gemini key
+
+The AI server uses this key to call Gemini. The app itself never needs it. The key is a secret, unlike the values in the main `.env.local`, so it has a file of its own. The free tier needs no payment method.
+
+1. Open https://aistudio.google.com/projects, sign in, and create a project named `homewok-ai`. The older `Homewok` project is only for Google sign-in.
+2. Open https://aistudio.google.com/api-keys, choose **Create API key**, and pick `homewok-ai`.
+3. Leave **Set up billing** alone. That is the paid tier.
+4. Paste the key into `server/.env.local`, right after the `=`, and save. Git ignores this file. If it does not exist, create it with this one line:
+
+   ```
+   GEMINI_API_KEY=
+   ```
+
+Never give the key a name that starts with `EXPO_PUBLIC_`, because Expo builds those values into the app, where anyone can read them. If the key ever ends up in a chat, a screenshot, or a commit, delete it on the API keys page and create a new one.
 
 ## When sign-in fails
 
