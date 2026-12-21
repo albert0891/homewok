@@ -1,6 +1,7 @@
-# CI: a clean Linux machine from GitHub runs `npm run check`, the same lint, type
-# check, and tests as on the Mac. The pull request then shows a green check, or a
-# red cross when one of them fails. See CI in docs/decisions.md.
+# CI: clean Linux machines from GitHub run the same checks as on the Mac, one for
+# the app (`npm run check`) and one for the AI server in server/. The pull request
+# then shows a green check for each, or a red cross when it fails. See CI in
+# docs/decisions.md.
 name: CI
 
 on:
@@ -38,3 +39,25 @@ jobs:
         run: npm ci
       - name: Lint, type check, and test
         run: npm run check
+
+  server:
+    name: AI server
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v7
+      # Installs uv, which then installs the Python in server/.python-version.
+      # The full version, because this action has no short v10 tag.
+      - uses: astral-sh/setup-uv@v10.4.2
+      - name: Install dependencies
+        # --locked fails when uv.lock does not match pyproject.toml.
+        run: uv sync --locked
+      - name: Lint
+        run: uv run ruff check
+      - name: Check formatting
+        run: uv run ruff format --check
+      - name: Test
+        run: uv run pytest

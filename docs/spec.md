@@ -84,7 +84,7 @@ What every milestone needs on top of its own acceptance checks:
 - CI passes on the last merged commit (from milestone 2 on).
 - Each card is tried on one Simulator. Other iPhone sizes, dark mode, and text sizes are not checked one by one (2026-12-18, `docs/decisions.md`, Device checks).
 - The milestone's exit card is Done: Claude's review in a docs-only pull request, and the user's walk-through of the done-when line (`docs/decisions.md`, Done).
-- Run lint, type check, and tests for pure logic, and the AI server's tests once it exists.
+- Run lint, type check, and tests for pure logic, and the AI server's lint, format check, and tests.
 - Update `docs/dev-log.md`, and say in each pull request what changed, how to try it, and what was not verified.
 - Explain the new code in a walkthrough.
 

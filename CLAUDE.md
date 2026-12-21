@@ -16,7 +16,7 @@ Talk to the user in Traditional Chinese. Everything in the project (code, commen
 | `design/`           | Design system sources: `tokens.json`, the brand book `README.md`, component guidelines, doodles, and the app icon. Read before building UI. |
 | Homewok design system | The viewer for `design/` with live previews: https://claude.ai/artifact/WCfXhKPjTHYSUJrDqFKe7k. Republish it after changing `design/`. |
 | `docs/dev-log.md`   | Dated log of what was done and why. Update it after each completed task, unprompted. |
-| `docs/setup.md`     | One-time setup of Xcode, Supabase, Google sign-in, and `.env.local`, and how to build and run the app. |
+| `docs/setup.md`     | One-time setup of Xcode, Supabase, Google sign-in, and `.env.local`, and how to build and run the app and the AI server. |
 | Jira space `HW`     | https://albert0891.atlassian.net/browse/HW. Each milestone's epic, with its stories and their acceptance checks, tasks, and bugs, and what the user has signed off. See rule 7 under Working With the User. |
 
 ## Current Focus
@@ -50,6 +50,6 @@ This is a personal project for now. Focus on feasible, great features. Do not br
     - `npm run lint` runs ESLint through `expo lint`.
     - `npm run typecheck` generates the route types with `expo customize tsconfig.json`, then runs `tsc --noEmit`, so route names such as `/settings` are checked on a fresh clone too.
     - `npm test` runs Jest once.
-    - Once `server/` exists, its pytest tests must pass too.
-    - GitHub Actions runs `npm run check` on every pull request and every merge into `main` (`.github/workflows/check.yml`). Check the result with `gh pr checks`, and fix a failure before asking the user to review.
+    - When `server/` changed, also run `uv run ruff check`, `uv run ruff format --check`, and `uv run pytest` inside it.
+    - GitHub Actions runs `npm run check` and the server's checks on every pull request and every merge into `main` (`.github/workflows/check.yml`). Check the result with `gh pr checks`, and fix a failure before asking the user to review.
 11. **One rule, one language:** kitchen rules (amounts, units, dates, use-soon) are TypeScript in the app, and checks on AI output are Python in the AI server. Never write a rule in both: the app sends the server what it has already worked out.

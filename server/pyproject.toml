@@ -1,0 +1,31 @@
+# The AI server's packages and tool settings: what package.json is to the app.
+# Add a package with `uv add <name>`, never by hand, so uv.lock stays in step.
+[project]
+name = "homewok-server"
+version = "0.1.0"
+description = "Homewok's AI server: every AI call goes through it."
+requires-python = ">=3.14"
+dependencies = [
+    "fastapi>=0.168.4",
+    "uvicorn>=0.58.0",
+]
+
+[tool.uv]
+# A program to run, not a library to install somewhere else.
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# Lets a test write `from app.main import app`.
+pythonpath = ["."]
+
+[tool.ruff.lint]
+# On top of Ruff's own defaults: imports in a fixed order.
+extend-select = ["I"]
+
+[dependency-groups]
+dev = [
+    "httpx2>=2.18.1",
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
+]
