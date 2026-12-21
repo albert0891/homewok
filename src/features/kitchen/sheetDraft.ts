@@ -15,10 +15,9 @@ import { applyChanges, type Changes } from '@/data/changes';
 import type { Batch, HouseholdData, Ingredient, StapleStatus } from '@/data/rows';
 import { DEFAULT_STORAGE, type StorageId } from '@/data/storages';
 import { fromBase, type Kind, type UnitId, unitOf, unitsOfKind } from '@/data/units';
-import { listedItem } from '@/features/shopping/shoppingList';
-
-import { nudge } from './amounts';
-import { type Day, estimateUseBy } from './dates';
+import { type Amount, amountFor, NEW_FOOD_KIND, nudge } from '@/rules/amounts';
+import { type Day, estimateUseBy } from '@/rules/dates';
+import { listedItem } from '@/rules/shoppingList';
 import {
   addPurchase,
   cleanName,
@@ -29,16 +28,10 @@ import {
   renameFood,
   addStaple,
   sameName,
-} from './stock';
-
-/** An amount as the person sees it: 1.5 with 'lb'. */
-export type Amount = { quantity: number; unit: UnitId };
+} from '@/rules/stock';
 
 /** How a food is kept track of: by weight, volume, or count, or as a staple ('level'). */
 export type Tracking = Ingredient['tracking'];
-
-/** How a new food is kept track of until the person picks another kind (HW-67). */
-export const NEW_FOOD_KIND: Kind = 'weight';
 
 /** A new staple is assumed to be on hand. */
 const NEW_STAPLE_LEVEL: StapleStatus = 'have';
@@ -238,21 +231,6 @@ function trackingFor(
  */
 export function pickKind(draft: Draft, kind: Tracking): Draft {
   return { ...draft, kind, amount: null };
-}
-
-/**
- * The amount to show: the one the person set, as long as the food takes its unit; else
- * the food's usual purchase; else 1 of the first unit offered.
- */
-export function amountFor(food: Ingredient | undefined, units: UnitId[], set: Amount | null): Amount {
-  if (set && units.includes(set.unit)) {
-    return set;
-  }
-  const usualUnit = food?.usual_unit;
-  if (food?.usual_amount && usualUnit && units.includes(usualUnit)) {
-    return { quantity: fromBase(food.usual_amount, usualUnit), unit: usualUnit };
-  }
-  return { quantity: 1, unit: units[0] };
 }
 
 /** The purchase's own food when changing one, else the food with the typed name. */

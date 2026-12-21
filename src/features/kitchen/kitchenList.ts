@@ -4,9 +4,8 @@
  */
 import type { Batch, HouseholdData, Ingredient, StapleStatus } from '@/data/rows';
 import { type StorageId, STORAGES, storageOf } from '@/data/storages';
-
-import { formatTotal } from './amounts';
-import { dateNote, type Day, soonestFirst } from './dates';
+import { formatTotal } from '@/rules/amounts';
+import { dateNote, type Day, soonestFirst } from '@/rules/dates';
 
 /** One row of the list, as text ready to show. */
 export type KitchenRow = {

@@ -11,10 +11,9 @@
 import type { Changes } from '@/data/changes';
 import type { HouseholdData, Ingredient, ShoppingItem } from '@/data/rows';
 import { fromBase, type Kind, type UnitId, unitOf, unitsOfKind } from '@/data/units';
-import { type Amount, amountFor, NEW_FOOD_KIND } from '@/features/kitchen/sheetDraft';
-import { cleanName, findIngredient } from '@/features/kitchen/stock';
-
-import { addItem, changeItem, listedItem, type NewItem } from './shoppingList';
+import { type Amount, amountFor, NEW_FOOD_KIND } from '@/rules/amounts';
+import { addItem, changeItem, listedItem, type NewItem } from '@/rules/shoppingList';
+import { cleanName, findIngredient } from '@/rules/stock';
 
 /** What the person has typed and tapped. */
 export type ItemDraft = {

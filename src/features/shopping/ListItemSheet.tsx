@@ -11,6 +11,7 @@ import { type Changes, undoChanges } from '@/data/changes';
 import { useHousehold, useSaveChanges } from '@/data/household';
 import type { HouseholdData } from '@/data/rows';
 import { AMOUNT_KIND_OPTIONS, AmountRow } from '@/features/kitchen/AmountRow';
+import { removeItem } from '@/rules/shoppingList';
 import { space, type, useColors } from '@/theme/theme';
 
 import {
@@ -24,7 +25,6 @@ import {
   pickItemKind,
 } from './itemSheet';
 import { showListToast } from './listToast';
-import { removeItem } from './shoppingList';
 
 /** The longest food name the database takes. */
 const NAME_LENGTH = 80;

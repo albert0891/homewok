@@ -1,6 +1,6 @@
 # Homewok Overview
 
-Last updated: 2026-12-20. Read this page first. It is the zoomed-out view: where the work is, what the parts of Homewok are, and where each milestone lands on them. The details live in the docs linked at the end. This page changes at each milestone sign-off, not with every card.
+Last updated: 2026-12-21. Read this page first. It is the zoomed-out view: where the work is, what the parts of Homewok are, and where each milestone lands on them. The details live in the docs linked at the end. This page changes at each milestone sign-off, not with every card.
 
 ## Where we are
 
@@ -90,11 +90,12 @@ flowchart TB
         settings["settings<br/>the Settings sheet"]
         auth["auth<br/>sign-in, the session"]
         sample["sample<br/>sample kitchen,<br/>development builds only"]
-        kitchen["kitchen<br/>Kitchen list, edit sheet,<br/>Used up, staples;<br/>stock, amount, date rules"]
-        shopping["shopping<br/>the list, Add to list,<br/>check off with Undo;<br/>shopping list rules"]
+        kitchen["kitchen<br/>Kitchen list, edit sheet,<br/>Used up, staples"]
+        shopping["shopping<br/>the list, Add to list,<br/>check off with Undo"]
         soon["to come:<br/>quick add, Recent chips M3<br/>Tonight and Recipes M4<br/>setup, reminder settings M5<br/>photos, voice, review M6"]
     end
 
+    rules["rules/<br/>stock, amounts, dates,<br/>shopping list"]
     data["data/<br/>rows and their checks,<br/>units, storages,<br/>offline copy and queue"]
     ui["components/ and theme/<br/>the design system in code"]
     lib["lib/<br/>Supabase client,<br/>.env.local check"]
@@ -107,10 +108,11 @@ flowchart TB
     features --> ui
     settings -->|"Sign out"| auth
     settings -->|"Developer part"| sample
-    sample -->|"the same rules<br/>as adding by hand"| kitchen
-    shopping -->|"stock rules,<br/>amount row"| kitchen
-    kitchen -->|"Add to list"| shopping
+    sample -->|"counts the<br/>Kitchen's rows"| kitchen
+    shopping -->|"amount row"| kitchen
+    kitchen & shopping & sample -->|"what an action<br/>changes"| rules
     kitchen & shopping & sample --> data
+    rules --> data
     data -->|"whose rows"| auth
     auth --> lib
     data --> lib
@@ -122,8 +124,9 @@ flowchart TB
 ```
 
 - **`app/`** holds the routes: which screen sits where. Route files only do layout.
-- **`features/`** has one folder per feature, with its screens, state, and rules together (`CLAUDE.md`, Engineering Rules, rule 9). A rule is a function that returns Changes and saves nothing itself, so it can be tested on its own.
-- **Between features:** the Kitchen and the Shopping list are two views of the same food, so their folders use each other. Shopping adds a checked-off item through the Kitchen's stock rules and reuses its amount row, and the Kitchen's Used up and a staple saved at Out offer Add to list through Shopping's list rules. The sample kitchen adds its rows through the Kitchen's rules, as a person adding by hand would, and Settings holds Sign out and the sample button. Quick add (milestone 3) and Cooked it (milestone 4) will need the same stock rules; where they should live before then is `HW-80`, the first card of milestone 3.
+- **`features/`** has one folder per feature, with its screens, its state, and what only its own screens need, such as the edit sheet's draft (`CLAUDE.md`, Engineering Rules, rule 9).
+- **`rules/`** holds the kitchen rules that more than one feature uses, with their tests: `stock.ts`, `amounts.ts`, `dates.ts`, and `shoppingList.ts` (`HW-80`). They are plain functions. One that changes the kitchen returns Changes and saves nothing itself, so it can be tested on its own. Rules use only `data/` and each other, never a feature or a screen.
+- **Between features:** the Kitchen and the Shopping list are two views of the same food, so both use the same rules, and so will quick add (milestone 3) and Cooked it (milestone 4). No feature takes a rule from another feature's folder. What is still shared is on screen: Shopping's sheet shows the Kitchen's amount row, the sample kitchen counts the rows the Kitchen list shows, and Settings holds Sign out and the sample button.
 - **`data/`** is the one way in and out: the rows and their `zod` checks, the units and storages as data, and the offline copy and queue that send each action to `apply_changes`. It asks `auth` who is signed in, so each account gets its own copy on the phone.
 - **`components/`** and **`theme/`** are the design system in code: the shared parts, and the tokens from `design/tokens.json`.
 - **`lib/`** holds the one Supabase client and the check of the values in `.env.local`.
@@ -154,7 +157,7 @@ Summaries of the done-when lines. The full lines are in `docs/spec.md` under Don
 - **Staple:** a food kept track of by level, Have, Low, or Out, instead of by amount, such as soy sauce. A new household starts with ten.
 - **Kinds of food:** weighed, liquid, counted, and staple. A counted food is a plain number, such as 12 eggs, unless it already has its own word, such as "2 blocks" of tofu. A screen's design and a story's checks cover each kind the screen handles, new and known. Code knows three amount kinds (weight, volume, and count) plus a staple's level.
 - **Known unit:** lb, oz, fl oz, cup, gal, or count. Each is one line of data in `src/data/units.ts`, and the database refuses any other.
-- **Use soon:** a food whose date is close. The Kitchen marks it with a pill such as "Tomorrow", or with "Past date, check first". Code decides it (`src/features/kitchen/dates.ts`), never the AI.
+- **Use soon:** a food whose date is close. The Kitchen marks it with a pill such as "Tomorrow", or with "Past date, check first". Code decides it (`src/rules/dates.ts`), never the AI.
 - **Used up and Used some:** how food is used by hand, with no amount asked. Used up removes the row's purchases and, once none of the food is left anywhere, offers to add it to the shopping list. Used some halves what is left and marks it with "~".
 - **Check off:** a tap on a shopping item's round check. The item leaves the list, and the food goes into the Kitchen with the item's amount, or its usual purchase when the item has none, and an estimated date. A staple goes back to Have instead.
 - **Toast and Undo:** the line above the tab bar that says what an action did, such as "Eggs moved to Kitchen", with Undo for about 5 seconds. Undo saves the exact reverse of the action's Changes.

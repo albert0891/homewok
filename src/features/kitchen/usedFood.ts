@@ -5,9 +5,8 @@
 import type { Changes } from '@/data/changes';
 import type { HouseholdData } from '@/data/rows';
 import type { StorageId } from '@/data/storages';
-import { listedItem } from '@/features/shopping/shoppingList';
-
-import { deductFood } from './stock';
+import { listedItem } from '@/rules/shoppingList';
+import { deductFood } from '@/rules/stock';
 
 /** Used some halves what is left, as a guess. Used up takes all of it. */
 export type RowUse = 'some' | 'all';
