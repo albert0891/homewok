@@ -2,6 +2,11 @@
 
 ## 2026-12-21
 
+- **Gemini starts on the free tier (`HW-33`, docs only).** The user asked whether a Google AI subscription or prepaid credits suited them better, then chose to begin with neither. The reasons, and when to move to Prepay, are in `docs/decisions.md` (AI).
+  - The card's first steps were confusing: they named the `Homewok` project as if a Gemini plan already existed in it, when it was only made for Google sign-in. The key now gets its own project, `homewok-ai`, and `docs/setup.md` (part 6) has the steps.
+  - The key goes into `server/.env.local`, and `git check-ignore` confirms that git ignores it. The spending limits stay proposed until the first payment, and until then Claude asks before every real call.
+  - Checked on Google's pages: billing belongs to the project, so its key stays the same after an upgrade; Google AI Plus includes no API credits, and Pro includes $10 a month.
+  - Not verified: the buttons in AI Studio were not clicked through, and the free daily limit for `gemini-3.5-flash-lite` is only visible there once the project exists.
 - **The shared kitchen rules moved to `src/rules/` (`HW-80`).** The user chose option 2 on the card. `stock.ts`, `amounts.ts`, `dates.ts`, and `shoppingList.ts` moved there with their tests, and nothing the app does changed. Why is in `docs/decisions.md` (Where Logic Lives), and the level 3 map in `docs/overview.md` has the new box.
   - Not on the card: Shopping's sheet also took `Amount`, `amountFor`, and `NEW_FOOD_KIND` from the Kitchen's `sheetDraft.ts`. They moved into `amounts.ts` unchanged, since the card asks that no feature uses another one's rules.
   - Still shared between features, on purpose: the amount row (`AmountRow.tsx`), as the card says, and the Kitchen list's rows (`kitchenList.ts`), which the sample kitchen counts to show what the Kitchen shows.
