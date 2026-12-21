@@ -2,6 +2,13 @@
 
 ## 2026-12-21
 
+- **The AI server knows who is asking (`HW-86`).** `/me` answers with who is signed in, and refuses a request with no token, one that has run out, or one that this Supabase project did not sign. Every AI address will ask for an `AiGate`, which checks the sign-in, the text's length, and the day's limit, in that order. Nothing calls Gemini yet (`HW-87`).
+  - The user chose, before the code: `PyJWT` and `pydantic-settings`; the day's count in memory, for the whole server; 200 calls a day, starting over at midnight Pacific time as Gemini's do; and at most 1,000 characters, with a reminder in the app, which went onto `HW-89`. The reasons are in `docs/decisions.md` (Sign-in check on the AI server, Limits on AI calls).
+  - Found by running it, not by the tests: Python from python.org has no list of trusted certificates on this Mac, so the server could not download Supabase's public keys and answered 503 to everyone with a token. The user chose `truststore` to fix it. The server now also logs why the keys could not be downloaded.
+  - A missing setting stops the server and is named. The message leaves Pydantic's own error out, because that one can print the file's values, and the file holds the Gemini key.
+  - 34 new tests, written first, with keys made for the test. A test that tries to use the network fails.
+  - Verified on the Mac against the real Supabase keys: no token is refused, a token signed with another key is refused, the second request takes about 2 ms because the keys are kept, and the reason is 503 when Supabase cannot be reached. Starting without `SUPABASE_URL` stops and names it.
+  - Not verified: a real access token from the app being accepted. The project's own page confirms the issuer the server expects, but the first real token arrives with `HW-29`, when the app calls the server.
 - **The AI server exists, and is empty (`HW-32`).** `server/` is a FastAPI app with one address, `/health`, which answers `{"status":"ok"}`. There is no sign-in check (`HW-86`) and no AI (`HW-87`) yet. How to install, start, and test it is part 7 of `docs/setup.md`.
   - The user chose `uv` over `venv` and `pip` before anything was installed. The tools and the reasons are in `docs/decisions.md` (AI server tools). `httpx2` was not on the card: FastAPI's test client needs it.
   - Two tests, written first: `/health` answers ok, and an unknown address is a 404. They call the app without starting a server.
