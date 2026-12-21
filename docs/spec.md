@@ -1,6 +1,6 @@
 # Homewok v1 Spec
 
-Last updated: 2026-11-24. Status: approved by the user on 2026-11-10. The changes listed at the end were approved on the days shown.
+Last updated: 2026-12-20. Status: approved by the user on 2026-11-10. The changes listed at the end were approved on the days shown.
 
 This is the scope of the first version: what we build, in what order, and how we know each step is done. The reasons and the detailed rules live in `docs/decisions.md`. The visual rules live in the Homewok design system: https://claude.ai/artifact/WCfXhKPjTHYSUJrDqFKe7k
 
@@ -54,7 +54,7 @@ Each milestone ends with something usable on the iOS Simulator or the user's pho
 | - | --------- | --------- | ---------- |
 | 1 | Login | Expo project, Supabase project, Google sign-in, stay signed in, sign out, empty tabs | 1 to 2 weeks |
 | 2 | Kitchen by hand | Tables and row-level security, Kitchen list, edit sheet with an optional spot, Used up and Used some, staples, shopping list, sample data button, CI | 2 to 3 weeks |
-| 3 | Quick add | The AI server in Python and FastAPI, run on the Mac, where Gemini turns a typed list into rows. Recent chips, rate limits | 2 to 3 weeks |
+| 3 | Quick add | The AI server in Python and FastAPI, run on the Mac, where Gemini turns a typed list into rows, scored on a set of real typed lists. Recent chips, rate limits, and two small extras by hand: typing an exact amount, and a bought item back in its last spot | 2 to 3 weeks |
 | 4 | Tonight | Ideas from stock, recipe page, Cooked it with leftovers, Not tonight, Cook with, planned dinner, cost per serving | 3 weeks |
 | – | Deploy | The AI server as a Docker image on AWS, CI/CD that deploys it when the checks pass, and quick add timed again from the phone | 2 to 3 weeks |
 | 5 | Setup and notification | Setup flow, settings, the daily notification and its back-off rules | 1 to 2 weeks |
@@ -68,7 +68,7 @@ Each line is a summary. Before a milestone's code starts, Claude turns its line 
 
 1. **Login:** you can sign in with Google on the Simulator, close and reopen the app and still be signed in, and sign out. Lint, type check, and tests pass.
 2. **Kitchen by hand:** you can add, edit, use, and delete foods without any AI, a second account cannot see them, checking a shopping item moves it to the Kitchen with Undo, and the amount and date rules have tests.
-3. **Quick add:** "ground pork 1 lb, 10 eggs" becomes two rows in about 3 seconds with the AI server on the Mac, unreadable input fails with a clear message, and the text is kept when it fails. The server refuses a request without a valid sign-in, and its tests pass.
+3. **Quick add:** "ground pork 1 lb, 10 eggs" becomes two rows in about 3 seconds with the AI server on the Mac, unreadable input fails with a clear message, and the text is kept when it fails. The server refuses a request without a valid sign-in, and its tests pass. Quick add is scored on a set of 30 to 50 real typed lists, and the scores are in `docs/dev-log.md`.
 4. **Tonight:** an idea uses at least one use-soon food when there is one, never includes a food to avoid (checked by code, with tests), and Cooked it updates the Kitchen.
 
 - **Deploy:** quick add works on the phone away from the home Wi-Fi, a push that fails the checks deploys nothing, the Gemini key exists only on AWS, and quick add is timed again from the phone, including the first call after the server has been idle.
@@ -82,7 +82,8 @@ What every milestone needs on top of its own acceptance checks:
 
 - Everything in the milestone's Jira epic is Done, moved there by the user after trying it.
 - CI passes on the last merged commit (from milestone 2 on).
-- Check on the Simulator at the smallest and largest iPhone sizes, in light and dark mode, with large text.
+- Each card is tried on one Simulator. Other iPhone sizes, dark mode, and text sizes are not checked one by one (2026-12-18, `docs/decisions.md`, Device checks).
+- The milestone's exit card is Done: Claude's review in a docs-only pull request, and the user's walk-through of the done-when line (`docs/decisions.md`, Done).
 - Run lint, type check, and tests for pure logic, and the AI server's tests once it exists.
 - Update `docs/dev-log.md`, and say in each pull request what changed, how to try it, and what was not verified.
 - Explain the new code in a walkthrough.
@@ -112,10 +113,11 @@ The five doodles in `design/doodles/` cover the login shelf and the empty state 
 Decided since the spec was approved:
 
 - Offline (2026-11-12): TanStack Query keeps a copy of the lists on the phone and queues edits. The reasons are in `docs/decisions.md`.
-- Offline is not in v1's milestones (2026-12-18, `HW-77`): without a connection the app is for looking at the last copy. The copy and the queue that already exist stay, but nothing more is built or checked for offline in v1. `HW-20` (offline use) and `HW-26` (the 30-second offline start) wait in the backlog with no epic, and so do four extras taken out of milestone 2 to finish it sooner: search and place filters (`HW-61`), typing an exact amount (`HW-63`), the last spot on a check-off (`HW-76`), and a name that breaks at XXXL text (`HW-62`).
+- Offline is not in v1's milestones (2026-12-18, `HW-77`): without a connection the app is for looking at the last copy. The copy and the queue that already exist stay, but nothing more is built or checked for offline in v1. `HW-20` (offline use) and `HW-26` (the 30-second offline start) wait in the Later epic (`HW-83`), and so do two of the four extras taken out of milestone 2 to finish it sooner: search and place filters (`HW-61`), and a name that breaks at XXXL text (`HW-62`). The other two are in milestone 3 (below).
 - AI server (2026-11-16): every AI call goes through a Python FastAPI server instead of Edge Functions, and the app keeps reading and writing Supabase directly. It runs on the Mac until the new deploy step moves it to AWS. Gemini stays.
 - Sign-off (2026-11-16): acceptance checks are agreed before the code and kept in Jira, only the user moves work to Done, and CI runs the checks on every pull request.
 - Pull requests (2026-11-16): Claude commits on a branch and opens a pull request, and the user reviews and merges it.
 - Spot (2026-11-16): an optional label for where in a storage a purchase sits, such as "Drawer 2".
 - Table photos (2026-11-16): a photo of the groceries on a table joins receipts in milestone 6, now called Photos and voice.
 - Using food (2026-11-21, reworded 2026-11-24): by hand, a food is marked Used up or Used some in two taps, its row and then the button, and no amount is asked. Used up asks whether to add the food to the shopping list. Exact amounts come off with Cooked it, from the recipe.
+- Milestone 3 (2026-12-20): five backlog cards joined it. Quick add is scored on a set of real typed lists (`HW-82`), which adds a sentence to the done-when line. The other four are small: where the kitchen rules live (`HW-80`), a fuller migration test (`HW-57`), typing an exact amount (`HW-63`), and the last spot on a check-off (`HW-76`).
