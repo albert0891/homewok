@@ -107,7 +107,7 @@ The five doodles in `design/doodles/` cover the login shelf and the empty state 
 ## Open questions
 
 - When to join the Apple Developer Program: at milestone 5 at the latest.
-- The Gemini spending limit: confirmed with `HW-33`, before the first real Gemini call (see Still Discussing in `docs/decisions.md`).
+- The Gemini spending limit: confirmed before the first payment (see Still Discussing in `docs/decisions.md`). Until then Gemini runs on the free tier.
 - Which AWS service runs the AI server: chosen at the deploy step.
 
 Decided since the spec was approved:
@@ -122,3 +122,4 @@ Decided since the spec was approved:
 - Using food (2026-11-21, reworded 2026-11-24): by hand, a food is marked Used up or Used some in two taps, its row and then the button, and no amount is asked. Used up asks whether to add the food to the shopping list. Exact amounts come off with Cooked it, from the recipe.
 - Milestone 3 (2026-12-20): five backlog cards joined it. Quick add is scored on a set of real typed lists (`HW-82`), which adds a sentence to the done-when line. The other four are small: where the kitchen rules live (`HW-80`), a fuller migration test (`HW-57`), typing an exact amount (`HW-63`), and the last spot on a check-off (`HW-76`).
 - Milestone 3, written out (2026-12-20, `HW-85`): the first version of the dinner agent moved here from milestone 4 (`HW-88`), because the user wants to get familiar with agents early, and it adds a sentence to the done-when line. Two cards were split off to keep each one small: the sign-in check and the daily limit (`HW-86`, from `HW-32`), and reading a typed list on the server (`HW-87`, from `HW-29`). Two more hold work that `docs/decisions.md` asked for and no card had: the whole Add sheet's design (`HW-89`), and a use-by date that fits each new food (`HW-90`).
+- Gemini's free tier first (2026-12-21, `HW-33`): milestone 3 starts without a payment method, and moves to prepaid credits when the free tier's limits get in the way.
