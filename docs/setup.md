@@ -101,9 +101,10 @@ Fill in the server's settings in `server/.env.local`. When one it needs is missi
 
 | Setting | Value |
 | ------- | ----- |
-| `GEMINI_API_KEY` | From part 6. Nothing uses it until `HW-87`. |
+| `GEMINI_API_KEY` | From part 6. |
 | `SUPABASE_URL` | The same address as `EXPO_PUBLIC_SUPABASE_URL` in the main `.env.local`. Not a secret. |
 | `AI_CALLS_PER_DAY` | How many AI calls the server allows in one day. 200 when it is left out. |
+| `GEMINI_MODEL` | Which Gemini model reads a list. `gemini-3.5-flash-lite` when it is left out. |
 
 Start the server from the project folder:
 
@@ -115,6 +116,30 @@ uv run --directory server uvicorn app.main:app --reload
 - http://localhost:8000/docs is FastAPI's own page, which lists every address and lets you try it: open one, then **Try it out** and **Execute**. `/me` answers 401 with `not_signed_in`, because the page sends no sign-in.
 
 `--reload` restarts the server when its code changes. After a change in `.env.local`, stop it and start it again. Stop it with Control-C. Only this Mac can reach it, the Simulator included.
+
+Each Gemini call writes one line in the terminal, with the model, the time, the tokens, and what the call would cost on the paid tier:
+
+```text
+INFO:  Gemini gemini-3.5-flash-lite: 1.76 s, 558 tokens in, 728 out, $0.0020 at paid prices
+```
+
+### Read a list from the terminal
+
+Until the app has its quick add screen (`HW-29`), a script reads a list the way the server does. Each run is one real Gemini call, and uses up one of the day's free calls:
+
+```bash
+uv run --directory server python read_list.py "ground pork 1 lb, 10 eggs"
+```
+
+Name the foods the household already has with `--known`, once for each:
+
+```bash
+uv run --directory server python read_list.py "豬絞肉 1 lb" --known "Ground pork"
+```
+
+It prints one line per food, and the parts of the text that were not read. Amounts are printed as Gemini wrote them, such as `0.5 gal` and `2 block`; the app shows them as `½ gal` and `2 blocks`. When nothing can be read, it prints the reason instead, such as `no_food_found`, `ai_busy` (Gemini is busy or the free calls are used up), or `ai_too_slow`.
+
+### Test and check
 
 Test it. The server does not have to be running:
 

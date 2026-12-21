@@ -5,7 +5,7 @@ from app.settings import SettingsError, load_settings
 
 @pytest.fixture(autouse=True)
 def no_settings_from_the_mac(monkeypatch):
-    for name in ("SUPABASE_URL", "AI_CALLS_PER_DAY"):
+    for name in ("SUPABASE_URL", "AI_CALLS_PER_DAY", "GEMINI_API_KEY", "GEMINI_MODEL"):
         monkeypatch.delenv(name, raising=False)
 
 
@@ -19,30 +19,50 @@ def env_file(tmp_path):
     return write
 
 
+READY = "SUPABASE_URL=https://abc.supabase.co\nGEMINI_API_KEY=test-key\n"
+
+
 def test_reads_the_file(env_file):
     settings = load_settings(
-        env_file("SUPABASE_URL=https://abc.supabase.co\nAI_CALLS_PER_DAY=5\n")
+        env_file(READY + "AI_CALLS_PER_DAY=5\nGEMINI_MODEL=gemini-next\n")
     )
 
     assert settings.auth_url == "https://abc.supabase.co/auth/v1"
+    assert settings.gemini_api_key.get_secret_value() == "test-key"
     assert settings.ai_calls_per_day == 5
+    assert settings.gemini_model == "gemini-next"
 
 
-def test_the_daily_limit_is_200_unless_the_file_says_otherwise(env_file):
-    settings = load_settings(env_file("SUPABASE_URL=https://abc.supabase.co\n"))
+def test_what_is_used_unless_the_file_says_otherwise(env_file):
+    settings = load_settings(env_file(READY))
 
     assert settings.ai_calls_per_day == 200
+    assert settings.gemini_model == "gemini-3.5-flash-lite"
 
 
-@pytest.mark.parametrize("text", ["", "SUPABASE_URL=\n"])
-def test_a_missing_or_empty_setting_is_named(env_file, text):
-    with pytest.raises(SettingsError, match="SUPABASE_URL is missing"):
-        load_settings(env_file(text))
+def test_the_gemini_key_never_shows_when_printed(env_file):
+    settings = load_settings(env_file(READY))
+
+    assert "test-key" not in repr(settings)
 
 
-def test_no_file_at_all_names_the_setting(tmp_path):
-    with pytest.raises(SettingsError, match="SUPABASE_URL is missing"):
+@pytest.mark.parametrize("name", ["SUPABASE_URL", "GEMINI_API_KEY"])
+@pytest.mark.parametrize("left_empty", [True, False])
+def test_a_missing_or_empty_setting_is_named(env_file, name, left_empty):
+    lines = [line for line in READY.splitlines() if not line.startswith(name)]
+    if left_empty:
+        lines.append(f"{name}=")
+
+    with pytest.raises(SettingsError, match=f"{name} is missing"):
+        load_settings(env_file("\n".join(lines)))
+
+
+def test_no_file_at_all_names_the_settings(tmp_path):
+    with pytest.raises(SettingsError) as error:
         load_settings(tmp_path / "no-such-file")
+
+    assert "SUPABASE_URL is missing" in str(error.value)
+    assert "GEMINI_API_KEY is missing" in str(error.value)
 
 
 def test_every_wrong_setting_is_named(env_file):
