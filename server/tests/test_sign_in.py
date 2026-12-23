@@ -14,7 +14,7 @@ from tests.conftest import SUPABASE_URL
 @pytest.fixture
 def client(public_keys):
     app.dependency_overrides[get_settings] = lambda: Settings(
-        _env_file=None, supabase_url=SUPABASE_URL
+        _env_file=None, supabase_url=SUPABASE_URL, gemini_api_key="test-key"
     )
     app.dependency_overrides[get_public_keys] = lambda: public_keys
     yield TestClient(app)
