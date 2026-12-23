@@ -136,6 +136,8 @@ def test_units_and_dates_are_passed_on_as_typed():
         {"amount": 0},
         {"amount": -1},
         {"unit": "lbs"},
+        {"unit": "jin"},
+        {"unit": "liang"},
         {"unit": None},
         {"storage": "counter"},
         {"name": "  "},

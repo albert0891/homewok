@@ -20,10 +20,10 @@ from app.refusals import Reason, Refusal
 logger = logging.getLogger(__name__)
 
 # The units a person may type, passed on as typed: "500 g" stays 500 g. The app has
-# lb, oz, gal, cup, fl oz, and count, and turns the others into those. A jin (斤) is
-# 600 g in Taiwan and 500 g in mainland China, which the app asks once (HW-89).
+# lb, oz, gal, cup, fl oz, and count, and turns the others into those. Jin (斤) and
+# liang (兩) are left out on purpose: nobody in the household types them.
 Unit = Literal[
-    "lb", "oz", "kg", "g", "jin", "liang",
+    "lb", "oz", "kg", "g",
     "gal", "qt", "pt", "cup", "fl oz", "l", "ml",
     "count",
 ]  # fmt: skip
@@ -120,8 +120,9 @@ For each food in the text:
 - known_food: if the food is one of known_foods, even typed in another language or
   spelled differently, copy that name exactly. "豬絞肉" is "Ground pork".
 - amount and unit: as typed. Turn words into numbers: "half a gallon" is 0.5 gal,
-  "a dozen" is 12 count. Never convert one unit into another: "500 g" is 500 g, and
-  "一斤" is 1 jin. Use "count" for food counted in pieces or packs, with its own word
+  "a dozen" is 12 count. Never convert one unit into another: "500 g" is 500 g. If
+  the unit typed is not one you may answer with, guess the amount in one that is and
+  set amount_is_guess. Use "count" for food counted in pieces or packs, with its own word
   in label when it has one: "2 blocks of tofu" is 2 count with the label "block".
 - When the text gives no amount, guess a typical pack size from a US grocery store
   and set amount_is_guess. Give an amount for staples too.

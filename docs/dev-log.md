@@ -1,5 +1,9 @@
 # Dev Log
 
+## 2026-12-22
+
+- **No jin or liang (`HW-87`).** The user said nobody types 斤 or 兩, so they are no longer units the server may answer with, and the app needs no rule for which jin is meant. A unit that is not on the list comes back as a guessed amount in one that is. `docs/decisions.md` and the Notes on `HW-29` and `HW-89` say so.
+
 ## 2026-12-21
 
 - **The AI server reads a typed list (`HW-87`).** `POST /read-list` takes the text, the phone's date, and the foods the household knows, and answers with one row per food, after one Gemini call. The address is not used by the app yet (`HW-29`). `server/read_list.py` tries it from the terminal (`docs/setup.md`, part 7).
