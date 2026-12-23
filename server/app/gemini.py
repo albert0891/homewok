@@ -43,8 +43,8 @@ class Price:
     output: float
 
 
-# From Google's pricing page, 2026-12-21. On the free tier nothing is charged, so the
-# log shows what a call would cost once Homewok pays. A model missing here is fine:
+# From Google's pricing page, 2026-12-21. The log shows what each call costs at these
+# prices, paid from Developer Program credits first. A model missing here is fine:
 # its cost is logged as unknown.
 PRICES = {
     "gemini-3.5-flash-lite": Price(input=0.30, output=2.50),

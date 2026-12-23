@@ -117,7 +117,7 @@ uv run --directory server uvicorn app.main:app --reload
 
 `--reload` restarts the server when its code changes. After a change in `.env.local`, stop it and start it again. Stop it with Control-C. Only this Mac can reach it, the Simulator included.
 
-Each Gemini call writes one line in the terminal, with the model, the time, the tokens, and what the call would cost on the paid tier:
+Each Gemini call writes one line in the terminal, with the model, the time, the tokens, and what the call costs at the paid tier's prices:
 
 ```text
 INFO:  Gemini gemini-3.5-flash-lite: 1.76 s, 558 tokens in, 728 out, $0.0020 at paid prices
