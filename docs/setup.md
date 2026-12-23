@@ -104,7 +104,7 @@ Fill in the server's settings in `server/.env.local`. When one it needs is missi
 | `GEMINI_API_KEY` | From part 6. |
 | `SUPABASE_URL` | The same address as `EXPO_PUBLIC_SUPABASE_URL` in the main `.env.local`. Not a secret. |
 | `AI_CALLS_PER_DAY` | How many AI calls the server allows in one day. 200 when it is left out. |
-| `GEMINI_MODEL` | Which Gemini model reads a list. `gemini-3.5-flash-lite` when it is left out. |
+| `GEMINI_MODEL` | Which Gemini model reads a list and suggests a dinner. `gemini-3.5-flash-lite` when it is left out. |
 
 Start the server from the project folder:
 
@@ -138,6 +138,22 @@ uv run --directory server python read_list.py "豬絞肉 1 lb" --known "Ground p
 ```
 
 It prints one line per food, and the parts of the text that were not read. Amounts are printed as Gemini wrote them, such as `0.5 gal` and `2 block`; the app shows them as `½ gal` and `2 blocks`. When nothing can be read, it prints the reason instead, such as `no_food_found`, `ai_busy` (Gemini is busy or the free calls are used up), or `ai_too_slow`.
+
+### Ask for a dinner from the terminal
+
+The dinner agent has no screen until milestone 4. This script asks it for one dinner from a made-up kitchen, and prints every step: each tool Gemini asked for, what came back, each dinner that failed a check and why, and at the end the number of calls, the time, and the cost. A run is 2 to 6 real Gemini calls, about a tenth of a cent:
+
+```bash
+uv run --directory server python suggest_dinner.py "20 minutes, something spicy"
+```
+
+In the usual kitchen, `pork_and_tofu`, ground pork and firm tofu need using soon, and peanuts are to be avoided. In the other one nothing needs using soon:
+
+```bash
+uv run --directory server python suggest_dinner.py "any dinner" --kitchen nothing_soon
+```
+
+Each kitchen is a file in `server/made_up_kitchens/`. Change one, or add your own there and use its name. When there is no dinner, the script says why instead.
 
 ### Test and check
 
