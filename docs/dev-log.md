@@ -1,5 +1,11 @@
 # Dev Log
 
+## 2026-12-22
+
+- **Gemini moves to the paid tier (`HW-91`, docs only).** The user linked a billing account to `homewok-ai` and bought the minimum prepaid credits, with auto-reload off. AI Studio shows Tier 1, and $70 of Google Developer Program credits from the user's Google AI Pro subscription, which Google uses before the prepaid balance. One real call with the same key read "ground pork 1 lb, 10 eggs" in 1.08 s.
+  - The user approved the spending limits that were proposed on 2026-11-16, without the monthly cap of $3, which auto-reload off makes unneeded. Claude may now make up to 50 Gemini test calls a day without asking. They are in `docs/decisions.md` (AI spending limits), and CLAUDE.md's rule on real API calls points there.
+  - Not verified yet: whether that call was paid from the credits or from the prepaid balance. Cloud Billing shows it a few hours to a day later.
+
 ## 2026-12-21
 
 - **The AI server knows who is asking (`HW-86`).** `/me` answers with who is signed in, and refuses a request with no token, one that has run out, or one that this Supabase project did not sign. Every AI address will ask for an `AiGate`, which checks the sign-in, the text's length, and the day's limit, in that order. Nothing calls Gemini yet (`HW-87`).
