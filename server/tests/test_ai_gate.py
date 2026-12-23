@@ -48,7 +48,7 @@ def client(public_keys, clock, reached_ai):
 
     limit = DailyLimit(calls_per_day=2, now=clock)
     server.dependency_overrides[get_settings] = lambda: Settings(
-        _env_file=None, supabase_url=SUPABASE_URL
+        _env_file=None, supabase_url=SUPABASE_URL, gemini_api_key="test-key"
     )
     server.dependency_overrides[get_public_keys] = lambda: public_keys
     server.dependency_overrides[get_daily_limit] = lambda: limit

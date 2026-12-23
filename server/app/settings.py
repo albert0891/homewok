@@ -7,7 +7,7 @@ settings will arrive once the server is not on the Mac.
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import HttpUrl, PositiveInt, ValidationError
+from pydantic import HttpUrl, PositiveInt, SecretStr, ValidationError
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ENV_FILE = Path(__file__).parent.parent / ".env.local"
@@ -23,6 +23,10 @@ class Settings(BaseSettings):
     )
 
     supabase_url: HttpUrl
+    # SecretStr prints as ********** everywhere, logs and error messages included.
+    gemini_api_key: SecretStr
+    # A setting, so trying another model needs no change in the code.
+    gemini_model: str = "gemini-3.5-flash-lite"
     ai_calls_per_day: PositiveInt = 200
 
     @property
