@@ -74,11 +74,11 @@ npm run ios
 
 ## 6. Gemini key
 
-The AI server uses this key to call Gemini. The app itself never needs it. The key is a secret, unlike the values in the main `.env.local`, so it has a file of its own. The free tier needs no payment method.
+The AI server uses this key to call Gemini. The app itself never needs it. The key is a secret, unlike the values in the main `.env.local`, so it has a file of its own.
 
 1. Open https://aistudio.google.com/projects, sign in, and create a project named `homewok-ai`. The older `Homewok` project is only for Google sign-in.
 2. Open https://aistudio.google.com/api-keys, choose **Create API key**, and pick `homewok-ai`.
-3. Leave **Set up billing** alone. That is the paid tier.
+3. Open https://aistudio.google.com/billing, choose **Set up billing** for `homewok-ai`, and buy the smallest amount of prepaid credits. Leave **Auto-reload** off, so the balance is the limit. Google stops every call while the balance is $0, even when Developer Program credits are left; those credits are used first.
 4. Paste the key into `server/.env.local`, right after `GEMINI_API_KEY=`, and save. Git ignores this file. If it does not exist, copy `server/.env.example` first.
 
 Never give the key a name that starts with `EXPO_PUBLIC_`, because Expo builds those values into the app, where anyone can read them. If the key ever ends up in a chat, a screenshot, or a commit, delete it on the API keys page and create a new one.
@@ -117,7 +117,7 @@ uv run --directory server uvicorn app.main:app --reload
 
 `--reload` restarts the server when its code changes. After a change in `.env.local`, stop it and start it again. Stop it with Control-C. Only this Mac can reach it, the Simulator included.
 
-Each Gemini call writes one line in the terminal, with the model, the time, the tokens, and what the call would cost on the paid tier:
+Each Gemini call writes one line in the terminal, with the model, the time, the tokens, and what the call costs at the paid tier's prices:
 
 ```text
 INFO:  Gemini gemini-3.5-flash-lite: 1.76 s, 558 tokens in, 728 out, $0.0020 at paid prices

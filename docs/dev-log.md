@@ -2,6 +2,9 @@
 
 ## 2026-12-22
 
+- **Gemini moves to the paid tier (`HW-91`, docs only).** The user linked a billing account to `homewok-ai` and bought the minimum prepaid credits, with auto-reload off. AI Studio shows Tier 1, and $70 of Google Developer Program credits from the user's Google AI Pro subscription, which Google uses before the prepaid balance. One real call with the same key read "ground pork 1 lb, 10 eggs" in 1.08 s.
+  - The user approved the spending limits that were proposed on 2026-11-16, without the monthly cap of $3, which auto-reload off makes unneeded. Claude may now make up to 50 Gemini test calls a day without asking. They are in `docs/decisions.md` (AI spending limits), and CLAUDE.md's rule on real API calls points there.
+  - Not verified yet: whether that call was paid from the credits or from the prepaid balance. Cloud Billing shows it a few hours to a day later.
 - **No jin or liang (`HW-87`).** The user said nobody types 斤 or 兩, so they are no longer units the server may answer with, and the app needs no rule for which jin is meant. A unit that is not on the list comes back as a guessed amount in one that is. `docs/decisions.md` and the Notes on `HW-29` and `HW-89` say so.
 
 ## 2026-12-21
