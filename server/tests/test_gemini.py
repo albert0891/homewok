@@ -5,7 +5,8 @@ import pytest
 from fastapi import HTTPException
 from pydantic import BaseModel
 
-from tests.fake_gemini import FakeGemini, completed, error
+from app.gemini import ToolCall, said
+from tests.fake_gemini import FakeGemini, asks_for, completed, error
 
 
 class Answer(BaseModel):
@@ -155,3 +156,59 @@ def test_the_log_never_shows_what_the_model_wrote(caplog):
         assert_refused(lambda: ask(fake), 502, "ai_answer_unreadable")
 
     assert "12345678" not in caplog.text
+
+
+# One round of a conversation with tools
+
+TOOL = {
+    "type": "function",
+    "name": "staples",
+    "description": "What is always at home.",
+    "parameters": {"type": "object", "properties": {}},
+}
+
+
+def next_turn(fake, history=()):
+    return fake.gemini.next_turn(
+        instructions="Look first.",
+        history=list(history) or [said("Hello.")],
+        tools=[TOOL],
+        shape=Answer,
+        max_output_tokens=50,
+    )
+
+
+def test_a_turn_that_asks_for_a_tool():
+    fake = FakeGemini(asks_for("staples"))
+
+    turn = next_turn(fake)
+
+    assert turn.tool_calls == [ToolCall(id="call-staples", name="staples")]
+    assert turn.answer is None
+    assert [step["type"] for step in turn.steps] == ["thought", "function_call"]
+
+
+def test_a_turn_that_answers():
+    turn = next_turn(FakeGemini(completed({"word": "hello"})))
+
+    assert turn.tool_calls == []
+    assert turn.answer == Answer(word="hello")
+    assert turn.dollars == pytest.approx(0.00049)
+
+
+def test_a_turn_sends_the_whole_history_and_the_tools():
+    fake = FakeGemini(completed({"word": "hello"}))
+
+    next_turn(fake, [said("One."), said("Two.")])
+
+    assert fake.sent["input"] == [said("One."), said("Two.")]
+    assert fake.sent["tools"] == [TOOL]
+    assert fake.sent["generation_config"]["max_output_tokens"] == 50
+    assert fake.sent["store"] is False
+
+
+@pytest.mark.parametrize(
+    "answer", [completed("Hello!"), completed({"word": "hi"}, status="incomplete")]
+)
+def test_a_turn_that_cannot_be_read(answer):
+    assert_refused(lambda: next_turn(FakeGemini(answer)), 502, "ai_answer_unreadable")

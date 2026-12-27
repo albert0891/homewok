@@ -26,6 +26,10 @@ class Reason(StrEnum):
     AI_ANSWER_UNREADABLE = "ai_answer_unreadable"
     # The text was read, and no food was in it.
     NO_FOOD_FOUND = "no_food_found"
+    # The dinner agent used all its rounds without a dinner that passes the checks.
+    AGENT_OUT_OF_ROUNDS = "agent_out_of_rounds"
+    # Every dinner the agent suggested failed a check, such as a food to avoid.
+    NO_DINNER_FOUND = "no_dinner_found"
 
 
 STATUS_CODES = {
@@ -40,6 +44,8 @@ STATUS_CODES = {
     Reason.AI_UNAVAILABLE: 502,
     Reason.AI_ANSWER_UNREADABLE: 502,
     Reason.NO_FOOD_FOUND: 422,
+    Reason.AGENT_OUT_OF_ROUNDS: 502,
+    Reason.NO_DINNER_FOUND: 422,
 }
 
 

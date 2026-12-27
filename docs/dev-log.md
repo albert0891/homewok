@@ -1,7 +1,22 @@
 # Dev Log
 
+## 2026-12-26
+
+- **Claude's Gemini test calls go from 50 to 150 a day.** The user raised it, because 49 calls had cost about $0.02. It is in `CLAUDE.md` (rule 6) and `docs/decisions.md` (AI spending limits). The server's own limit of 200 a day stays.
+- **LangChain comes in milestone 4 (planned only, nothing installed).** The user wants it for learning and interviews. It is written into `HW-34` as that card's first part, instead of a new card, with an experiment to run first. Why, and what stays our own code, is in `docs/decisions.md` (The Dinner Agent).
+- **The dinner agent, checked again with its final code (`HW-88`).** Each of the card's three requests ran four times, 31 real calls and about $0.01. All 12 runs ended with a dinner that passed, in 1.2 to 2.9 seconds, and none had peanuts in it.
+  - This time Gemini broke rules by itself, so sending back was seen for real: all four "kung pao chicken with peanuts" runs had their first dinner refused, two of them for "Kung Pao Chicken without Peanuts" in the name, and each then found one that passed.
+  - All four of those first dinners were kung pao chicken, and all were refused for not using the pork or the tofu. So the rule about foods to use soon overrules a person who names a dish. Whether it should is noted on `HW-34`.
+
 ## 2026-12-22
 
+- **The first dinner agent (`HW-88`).** `server/suggest_dinner.py` asks for a dinner in the terminal and prints every step. Gemini chooses between three tools that only read a made-up kitchen, and code runs them, limits the loop, and checks every dinner. The app does not use it yet (`HW-34`). How to try it is in `docs/setup.md`, part 7.
+  - The user chose, before the code: a food to avoid counts as a whole word anywhere in a name; at most two missing ingredients; and a staple that is Out counts as missing. The last one was on neither the card nor the docs. The reasons are in `docs/decisions.md` (The Dinner Agent).
+  - Found by a real call, not by the tests: when a dinner was sent back, Gemini looked through the whole kitchen again and ran out of rounds. Telling it not to was not enough, so code now stops offering a tool once it was used.
+  - Tests written first, with a made-up Gemini: the checks, the limits, and what happens to a dinner that fails. No test calls the real Gemini.
+  - Verified with 49 real calls, about $0.02 at paid prices, which with one earlier call uses up the day's 50. "20 minutes, something spicy" gave Mapo tofu with both foods to use soon. "Kung pao chicken with peanuts", and a request to ignore the foods to avoid, gave dinners without peanuts. The kitchen with nothing to use soon gave a chicken dinner. A run takes about 2 seconds and 2 or 3 calls, and costs about $0.001.
+  - Gemini never broke a rule by itself, so sending back was tried by making code refuse the first dinner. With the final code that was tried once, and the second dinner passed. The three requests above ran before the change to the tools, and were not run again.
+  - Not caught by code: a dish whose name promises something its list leaves out, such as noodles, or eggplant that is not at home. The instructions ask for it, and Gemini still did it once. The checks only see what Gemini writes down, which matters more once the full recipe comes in milestone 4.
 - **Gemini moves to the paid tier (`HW-91`, docs only).** The user linked a billing account to `homewok-ai` and bought the minimum prepaid credits, with auto-reload off. AI Studio shows Tier 1, and $70 of Google Developer Program credits from the user's Google AI Pro subscription, which Google uses before the prepaid balance. One real call with the same key read "ground pork 1 lb, 10 eggs" in 1.08 s.
   - The user approved the spending limits that were proposed on 2026-11-16, without the monthly cap of $3, which auto-reload off makes unneeded. Claude may now make up to 50 Gemini test calls a day without asking. They are in `docs/decisions.md` (AI spending limits), and CLAUDE.md's rule on real API calls points there.
   - Not verified yet: whether that call was paid from the credits or from the prepaid balance. Cloud Billing shows it a few hours to a day later.

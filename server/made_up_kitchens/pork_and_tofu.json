@@ -1,0 +1,27 @@
+{
+  "foods": [
+    { "name": "Ground pork", "amount": "1 lb", "use_soon": true },
+    { "name": "Firm tofu", "amount": "2 blocks", "use_soon": true },
+    { "name": "Chicken thighs", "amount": "1½ lb", "use_soon": false },
+    { "name": "Eggs", "amount": "10", "use_soon": false },
+    { "name": "Milk", "amount": "½ gal", "use_soon": false },
+    { "name": "Napa cabbage", "amount": "~½", "use_soon": false },
+    { "name": "Bell peppers", "amount": "2", "use_soon": false },
+    { "name": "Scallions", "amount": "1 bunch", "use_soon": false },
+    { "name": "Roasted peanuts", "amount": "8 oz", "use_soon": false }
+  ],
+  "staples": [
+    { "name": "Rice", "level": "have" },
+    { "name": "Soy sauce", "level": "have" },
+    { "name": "Cooking oil", "level": "have" },
+    { "name": "Salt", "level": "have" },
+    { "name": "Sugar", "level": "have" },
+    { "name": "Garlic", "level": "have" },
+    { "name": "Ginger", "level": "low" },
+    { "name": "Doubanjiang", "level": "low" },
+    { "name": "Dried chilies", "level": "have" },
+    { "name": "Cornstarch", "level": "have" },
+    { "name": "Shaoxing wine", "level": "out" }
+  ],
+  "foods_to_avoid": ["Peanuts"]
+}

@@ -1,0 +1,18 @@
+{
+  "foods": [
+    { "name": "Chicken thighs", "amount": "1½ lb", "use_soon": false },
+    { "name": "Eggs", "amount": "10", "use_soon": false },
+    { "name": "Milk", "amount": "½ gal", "use_soon": false },
+    { "name": "Potatoes", "amount": "3 lb", "use_soon": false },
+    { "name": "Broccoli", "amount": "1 head", "use_soon": false }
+  ],
+  "staples": [
+    { "name": "Rice", "level": "have" },
+    { "name": "Soy sauce", "level": "have" },
+    { "name": "Cooking oil", "level": "have" },
+    { "name": "Salt", "level": "have" },
+    { "name": "Garlic", "level": "low" },
+    { "name": "Butter", "level": "out" }
+  ],
+  "foods_to_avoid": ["Peanuts"]
+}

@@ -14,6 +14,22 @@ from app.gemini import Gemini
 def completed(answer, *, tokens_in=800, tokens_out=100, thought=0, status="completed"):
     """Gemini's answer to one request, with `answer` as the model's text."""
     text = answer if isinstance(answer, str) else json.dumps(answer)
+    output = {"type": "model_output", "content": [{"type": "text", "text": text}]}
+    return _interaction([output], status, tokens_in, tokens_out, thought)
+
+
+def asks_for(*tools):
+    """Gemini asking for tools by name. Each call's id is "call-" and the name."""
+    # Real answers start with a thought, whose signature has to be sent back.
+    steps = [{"type": "thought", "signature": "c2lnbmVk"}]
+    steps += [
+        {"type": "function_call", "id": f"call-{tool}", "name": tool, "arguments": {}}
+        for tool in tools
+    ]
+    return _interaction(steps, "requires_action", 800, 100, 0)
+
+
+def _interaction(steps, status, tokens_in, tokens_out, thought):
     return httpx2.Response(
         200,
         json={
@@ -23,9 +39,7 @@ def completed(answer, *, tokens_in=800, tokens_out=100, thought=0, status="compl
             "status": status,
             "created": "2026-12-21T12:00:00Z",
             "updated": "2026-12-21T12:00:01Z",
-            "steps": [
-                {"type": "model_output", "content": [{"type": "text", "text": text}]}
-            ],
+            "steps": steps,
             "usage": {
                 "total_input_tokens": tokens_in,
                 "total_output_tokens": tokens_out,
@@ -43,7 +57,7 @@ def error(status, message="something went wrong"):
 class FakeGemini:
     """Answers every request with the next of `answers`, and keeps the requests.
 
-    An answer is a response from `completed` or `error`, or an exception such as
+    An answer is a response from `completed`, `asks_for`, or `error`, or an exception such as
     httpx2.ReadTimeout, which is raised as if the network had failed.
     """
 
