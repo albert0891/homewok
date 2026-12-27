@@ -1,5 +1,12 @@
 # Dev Log
 
+## 2026-12-26
+
+- **Claude's Gemini test calls go from 50 to 150 a day.** The user raised it, because 49 calls had cost about $0.02. It is in `CLAUDE.md` (rule 6) and `docs/decisions.md` (AI spending limits). The server's own limit of 200 a day stays.
+- **The dinner agent, checked again with its final code (`HW-88`).** Each of the card's three requests ran four times, 31 real calls and about $0.01. All 12 runs ended with a dinner that passed, in 1.2 to 2.9 seconds, and none had peanuts in it.
+  - This time Gemini broke rules by itself, so sending back was seen for real: all four "kung pao chicken with peanuts" runs had their first dinner refused, two of them for "Kung Pao Chicken without Peanuts" in the name, and each then found one that passed.
+  - All four of those first dinners were kung pao chicken, and all were refused for not using the pork or the tofu. So the rule about foods to use soon overrules a person who names a dish. Whether it should is noted on `HW-34`.
+
 ## 2026-12-22
 
 - **The first dinner agent (`HW-88`).** `server/suggest_dinner.py` asks for a dinner in the terminal and prints every step. Gemini chooses between three tools that only read a made-up kitchen, and code runs them, limits the loop, and checks every dinner. The app does not use it yet (`HW-34`). How to try it is in `docs/setup.md`, part 7.
