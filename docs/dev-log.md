@@ -3,6 +3,7 @@
 ## 2026-12-26
 
 - **Claude's Gemini test calls go from 50 to 150 a day.** The user raised it, because 49 calls had cost about $0.02. It is in `CLAUDE.md` (rule 6) and `docs/decisions.md` (AI spending limits). The server's own limit of 200 a day stays.
+- **LangChain comes in milestone 4 (planned only, nothing installed).** The user wants it for learning and interviews. It is written into `HW-34` as that card's first part, instead of a new card, with an experiment to run first. Why, and what stays our own code, is in `docs/decisions.md` (The Dinner Agent).
 - **The dinner agent, checked again with its final code (`HW-88`).** Each of the card's three requests ran four times, 31 real calls and about $0.01. All 12 runs ended with a dinner that passed, in 1.2 to 2.9 seconds, and none had peanuts in it.
   - This time Gemini broke rules by itself, so sending back was seen for real: all four "kung pao chicken with peanuts" runs had their first dinner refused, two of them for "Kung Pao Chicken without Peanuts" in the name, and each then found one that passed.
   - All four of those first dinners were kung pao chicken, and all were refused for not using the pork or the tofu. So the rule about foods to use soon overrules a person who names a dish. Whether it should is noted on `HW-34`.
