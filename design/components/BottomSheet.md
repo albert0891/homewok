@@ -9,11 +9,11 @@ The surface for every focused task: adding food, editing a batch, Cook with, Not
 
 ## The edit sheet
 
-One sheet adds a food with the + and opens a row of the Kitchen list. It runs entirely on the phone: it opens instantly, and Save updates the screen first while the database save runs in the background. A failed save reverts the change and says so. It was drawn whole, for every kind of food, on 2026-11-21 (`HW-67`), and each card that builds a part of it follows this.
+One sheet adds a food by hand and opens a row of the Kitchen list. The Kitchen's + opens it directly until `HW-29` is built; after that the + opens the Add sheet (`AddSheet.md`), and its Add by hand opens this one. It runs entirely on the phone: it opens instantly, and Save updates the screen first while the database save runs in the background. A failed save reverts the change and says so. It was drawn whole, for every kind of food, on 2026-11-21 (`HW-67`), and each card that builds a part of it follows this.
 
 Its rows, top to bottom. Each one shows only where it says:
 
-1. **Title:** "Add food" from the +, "Edit food" from a food's row, and "Edit staple" from a staple's row.
+1. **Title:** "Add food" when adding by hand, "Edit food" from a food's row, and "Edit staple" from a staple's row.
 2. **Name:** a text field. When adding, a name the household knows fills in that food's usual purchase as it is typed. When editing, it renames the food, which changes only its name, everywhere the name shows. A name another food already has is refused with "Another food is already called Eggs.", because two foods are never merged.
 3. **Used some and Used up** (a food's row): first a `subhead` line in `ink-muted` saying what the row holds, "In the fridge" or "In the fridge, 2 purchases", then two secondary buttons side by side. They act at once on the whole row, every purchase of this food in this storage, and the sheet closes without Save. Used some halves what is left and marks it as a guess ("~"). Used up removes the row's purchases, keeps the food with its usual purchase, and asks in a system alert, "Add Milk to the shopping list?", with Not now and Add to list, once the sheet has closed. It asks only when nothing of the food is left in any storage and the food is not on the list already (`HW-15`). At the accessibility text sizes the two buttons stack, Used some above Used up. Nothing asks how much was used.
 4. **How it is kept track of** (a new food): a `SegmentedControl` with Weight, Volume, Count, and Staple, Weight picked to start. A food the household knows shows nothing here, so the sheet never turns a counted food into a staple, or back. Picking a kind starts the amount again at 1 of its first unit: 1 lb, 1 gal, or 1.

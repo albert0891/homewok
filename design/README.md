@@ -82,4 +82,5 @@ Homewok is a personal iOS app for Chinese families in the US. It keeps track of 
 - `Stepper`: change an amount without typing.
 - `SegmentedControl`: how a new food is kept track of, unit, a staple's level, and storage.
 - `BottomSheet`: add, edit, cook, and other focused tasks.
+- `AddSheet`: type a list, check the rows it becomes, and add them all at once.
 - `EmptyState`: doodle, one line, one action.

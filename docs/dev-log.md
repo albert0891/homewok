@@ -1,5 +1,13 @@
 # Dev Log
 
+## 2026-12-27
+
+- **The whole Add sheet is drawn (`HW-89`, design only, no app code).** `design/components/AddSheet.md` is new, with a fifteen-frame preview in the design system: the empty sheet, the wait, known and new foods of each kind, fixing and removing a row, Recent chips, the character count, each failure, and room for photos and voice.
+  - The user chose, before it was drawn: the + opens the quick-add line with Add by hand under it; a Recent chip adds a row to confirm; and the character count shows from 800 and never stops the typing. The reasons are in `docs/decisions.md` (Adding Stock).
+  - Found while drawing: once the + opens this sheet, `HW-29` has to bring Add by hand along, or a food could no longer be added without AI. That went onto the card.
+  - Still to ask, on `HW-29`: a food the kitchen counts by the block but someone types by the pound. The Kitchen's rule for adding would today switch the whole food to pounds.
+  - Checked in headless Chrome at 375px a frame, light and dark. Not verified: anything on the Simulator, since nothing is built yet, and the largest text sizes.
+
 ## 2026-12-26
 
 - **Claude's Gemini test calls go from 50 to 150 a day.** The user raised it, because 49 calls had cost about $0.02. It is in `CLAUDE.md` (rule 6) and `docs/decisions.md` (AI spending limits). The server's own limit of 200 a day stays.
