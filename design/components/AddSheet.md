@@ -1,66 +1,66 @@
 # AddSheet
 
-The sheet the Kitchen's + opens: type everything you bought in one line, check the rows it becomes, and add them all at once.
+The sheet the Kitchen's + opens: write down what you bought, check what it became, and add it all at once.
 
-It was drawn whole on 2026-12-27 (`HW-89`), for every kind of food, before its cards are built (`HW-29`, `HW-31`, `HW-30`). Nothing reaches the Kitchen until Add is tapped. The empty Kitchen's "Add food" button opens the same sheet.
+It has two pages with one question each (`HW-89`, redrawn 2026-12-28), and always takes the full height. Nothing reaches the Kitchen before the last Add. The empty Kitchen's "Add food" button opens the same sheet. The frame and the question before closing are in `BottomSheet.md`.
 
-## Its rows, top to bottom
+## 1. What did you buy?
 
-1. **Title:** "Add food".
-2. **The line:** a text field that grows with its text up to five lines, then scrolls. Its placeholder is an example, "ground pork 1 lb, 10 eggs". The arrow (SF Symbol `arrow.up`) sits in its bottom right corner, a 32px circle in a `tap-target`. It is filled with `accent` while there are no rows, and outlined once there are, because Add is then the sheet's one primary button. The text is read only after a tap on the arrow, never while typing. With nothing typed, the tap says "Type what you bought first."
-3. **The message,** right under the line, only when there is something to say, one at a time: see Messages below.
-4. **Recent:** the `footnote` label "Recent", then up to six `Chip`s with the names of foods bought before, so about two lines. It needs no AI. A new household has no Recent part at all, and a staple has no chip, because it has no purchases.
-5. **Add by hand:** a secondary button that opens the edit sheet (`BottomSheet.md`) on top, as the + did before, with no AI. Milestone 6 adds Photo and Voice to its right, so nothing moves.
-6. **To add:** the rows to confirm under a `title-3` header, only when there are any. They come last, so a tapped chip stays under the finger while its row appears below.
-7. **Add 2 items:** the one primary button, only when there are rows. It counts them: "Add 1 item".
+The cursor is in the text card, with the keyboard up. Top to bottom:
 
-## A row to confirm
+1. **The question,** as the headline.
+2. **The text card:** `surface` with `radius-lg`, in `body`. It is four lines high, grows to eight, then scrolls. Its placeholder is an example, "ground pork 1 lb, 10 eggs, soy sauce". In milestone 6 the camera and the microphone go in its bottom left corner, so nothing moves.
+3. **A message** right under the card, only when there is something to say: see Messages.
+4. **Add one by hand ›** in quiet text, for the page of the same name below. It needs no AI.
+5. **Bought before:** up to six foods as rows, with the name, the last amount in `ink-muted`, and a round + that turns into a tick on `ink`. A second tap takes the food off again. It needs no AI either. A new household has no such list, and a staple is not on it, because it has no purchases.
 
-A row has the food's name, its amount at the right, and a chevron, as in the edit sheet's list of purchases. The quiet line under the name says where it goes and its date.
+**Next** at the top right is faded until something is typed or ticked. Only this tap reads the text, never the typing. It opens the second page with what was read and what was ticked.
+
+## 2. Does this look right?
+
+1. **The question,** with "Tap a food to change it." under it.
+2. **One row per food:** its name, where it goes and its date under that, its amount, and ›.
+3. **+ Add more,** the group's last row, goes back to the first page, which now asks "What else?" with "8 items so far" under it. ‹ does the same. The rows are kept.
+4. "Not read as food: paper towels", under the group, when parts of the text were no food.
+
+**Add 8 items** at the top right saves every row as one action, closes the sheet, and asks nothing more. With one row it says "Add 1 item".
 
 | Food | Known | New |
 | ---- | ----- | --- |
-| Weighed | Ground pork, "Freezer, Drawer 2, use by about Mar 27", 1 lb | Chicken thighs, "Fridge, use by Fri, Jan 1", 3 lb |
-| Liquid | Oat milk, ½ gal | Coconut water, ½ gal |
-| Counted, with its own word | Firm tofu, 2 blocks | Silken tofu, 2 blocks |
-| Counted, without one | Eggs, 10 | Avocados, 4 |
-| Staple | Soy sauce, "Back to Have", Staple | Fish sauce, "Starts at Have", Staple |
-| Typed without an amount | Scallions, ~2 bunches (the last amount bought) | Bok choy, ~1 lb (the AI's guess) |
+| Weighed | Ground pork, "Freezer, Drawer 2, use by about Mar 28", 1 lb | Pork ribs, "Fridge, use by Fri, Jan 1", 3 lb |
+| Liquid | Milk, "Fridge, Door, use by about Jan 4", ½ gal | Coconut water, ½ gal |
+| Counted with its own word | Firm tofu, 2 blocks | Silken tofu, 2 blocks |
+| Counted | Eggs, 10 | Avocados, 4 |
+| Staple | Soy sauce, "Back to Have", Staple | Fish sauce, "New staple", Staple |
+| Typed without an amount | Scallions, ~1 bunch (the last amount bought) | Lotus root, ~1 lb (the AI's guess) |
 
-- The storage comes first in the quiet line, because these rows have no storage headers. The spot follows when the food has one, then the date in the Kitchen's words: "about" for a guess, the weekday for a date the text named.
-- No use-soon pill here. The row gets one in the Kitchen.
-- Amounts are in the app's own units, whatever was typed. A guess starts with "~".
-- A staple says "Staple" in `ink-muted` where the amount goes, as in Shopping. A new staple's place stays empty unless the text names one, as in the edit sheet.
+- The quiet line has the storage first, then the food's spot, then the date in the Kitchen's words: "about" for a guess, and the weekday for a date the text named. There is no use-soon pill here. The row gets one in the Kitchen.
+- Amounts are in the app's own units, whatever was typed. A staple says "Staple" in `ink-muted` where the amount goes, as in Shopping, and its quiet line follows the level: "Back to Have", or "Set to Low" once that was picked.
 - Each row is a purchase of its own, so the same food can be there twice.
 
-**Fixing one:** tapping a row opens it on top, titled "Edit item", with the edit sheet's rows for that kind of food: the name, how a new food is kept track of, the amount, storage, spot, date, and price, or a staple's level and place. Save comes back to the rows and changes nothing in the Kitchen.
+**Changing one:** a tap opens it as the next page, the same rows as a food's or a staple's page in the Kitchen. Nothing there acts at once, and ‹ keeps the changes, because nothing is saved yet. "Remove from this list" at its end asks nothing, for the same reason. Removing the last food goes back to the first page.
 
-**Removing one:** "Remove item" in `danger` at the very bottom of that sheet, where Shopping has "Remove from list". It asks nothing, because nothing was saved yet.
+## Add one by hand
 
-**A Recent chip** adds its food's usual purchase as a row: the amount, the storage, the last spot, and a new estimated date. The chip stays selected while its row is there, and a second tap takes the row away again.
+One page for a single food, with the rows of a food's page in the Kitchen: an empty headline with the placeholder "Food name" and the cursor in it, Amount already open, Kept in, Use by, and Price. **Add** is at the top right.
+
+- **A new food** starts at 1 lb in the fridge, and its unit tray has all six units. A **Staple** switch in a group of its own, with "No amount, just Have, Low, or Out" under it, puts the three level tiles in the place of Amount, Use by, and Price. A new staple starts at Have, with no place.
+- **A food the household knows** fills in its usual purchase as its name is typed, and "Filled in from last time." shows under the name. It keeps its own kind: only that kind's units, and no switch, so the page never turns a counted food into a staple, or back. A known staple shows its level and its place.
+- **Add** saves the food and closes the sheet. When a list is waiting on the first page (text, ticked foods, or rows), the food joins that list instead, and one Add at the end adds everything.
+- Adding a staple at Out asks "Add Fish sauce to the shopping list?", as a staple's own page does.
 
 ## Messages
 
-In `subhead` and `ink`, right under the line. Never `danger`: nothing was lost. After a failure the text stays in the line, the rows already there stay too, and the arrow tries again.
+In `subhead` and `ink`, right under the card. Never `danger`, because nothing was lost: after a failure the text, the ticks, and the rows stay, and Next tries again.
 
 | When | What it says |
 | ---- | ------------ |
-| Reading | "Reading your list…", with a spinner in the arrow's place. The line is locked; the rest still works. Closing the sheet stops it |
-| Some parts were not food | "Not read as food: paper towels, asdf". The line is empty again, ready for more |
-| From 800 characters | "850 of 1,000 characters", in `footnote` and `ink-muted` |
-| Past 1,000 characters | "1,040 of 1,000 characters. Shorten the list." Typing and pasting go on and nothing is cut, but the arrow sends nothing |
-| No food found | "No food found. Change the text, or add by hand." |
-| The server is off, busy, too slow, or answers something unreadable, or there is no connection | "The list can't be read right now. Your text is still here. Tap the arrow to try again." |
-| The day's limit is used up | "No more lists can be read today. Add by hand, or try again tomorrow." |
+| Reading | "Reading your list…", with a spinner in Next. The text is locked meanwhile. Closing the sheet stops it |
+| No food found | "No food found. Change the text, or add one by hand." |
+| The server is off, busy, too slow, or answers something unreadable, or there is no connection | "The list can't be read right now. Your text is still here. Tap Next to try again." |
+| The day's limit is used up | "No more lists can be read today. Add one by hand, or try again tomorrow." |
 | The sign-in is refused | "Your sign-in could not be checked. Sign out in Settings, then sign in again." |
-| Rows were added while text waited in the line | "This is not read yet. Tap the arrow to read it." |
 
-The message goes away when the text changes or the arrow is tapped, except the count, which follows the text.
+A message goes away when the text changes or Next is tapped.
 
-## Closing
-
-- A read that works empties the line, and its rows join the ones already there.
-- After Add, or Save in Add by hand, the sheet closes by itself when nothing is left waiting in it: no text and no rows. Otherwise it stays, so typed text is never lost. Add saves every row as one action, and Add by hand saves its food at once.
-- Swiping the sheet away drops its text and rows without asking, as the edit sheet does, and the Kitchen has not changed.
-
-The preview draws fifteen frames: the empty sheet with and without Recent, the wait, known and new foods of each kind, Recent chips, a food and a staple opened from their rows, more text while rows wait, the count and the limit, three failures, and milestone 6's Photo and Voice.
+**The 1,000-character limit** shows inside the card, at its bottom right: "850 of 1,000" from 800 characters, in `footnote` and `ink-muted`. Past the limit it says "Shorten the list. 1,050 of 1,000" in `ink`, and Next is faded until the list is shorter. Typing and pasting always go on, and nothing is cut.

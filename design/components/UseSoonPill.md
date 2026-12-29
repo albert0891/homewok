@@ -1,6 +1,6 @@
 # UseSoonPill
 
-A small capsule label that says when a food should be used, shown on the row only when it matters (3 days or less).
+A small capsule label that says when a food should be used, shown on its Kitchen row only when it matters (3 days or less), and beside the date in the food's own sheet.
 
 - Use-soon: `accent-tint` fill with `accent-ink` text in the `caption` style: "Today", "Tomorrow", "2 days".
 - Past date: no pill, `danger` text with the words "Past date, check first". Never claim a food is unsafe or safe; dates in the US are about quality, not safety.

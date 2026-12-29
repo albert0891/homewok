@@ -1,5 +1,15 @@
 # Dev Log
 
+## 2026-12-28
+
+- **Every sheet is drawn again (`HW-89`, design only, no app code).** The user turned down the Add sheet drawn the day before, and said the older sheets had the same problem: no order of importance, and capsules everywhere. So the whole set was drawn at once: a food, several purchases, a staple, adding food, the shopping list's two sheets, and Settings. The reasons, and the earlier choices this changes, are in `docs/decisions.md` (Sheets). It can be tried here: https://claude.ai/artifact/SPSh5wRbu6QSXZ7AAiui5P (private to the user).
+  - The cause was in the design system: "every pressable thing is a capsule", a rule Claude had written and kept following. That rule and `Chip.md` are gone. New are "What goes where in a sheet" in `design/README.md`, and `ActionTile.md`, `DetailRow.md`, and `Toast.md`. No color, size, or type style changed its value.
+  - The user asked for one thing in so many words: when a sheet is closed by accident, never drop what is in it without asking.
+  - Tried in the real app on the Simulator, with a test page that is not in the repo: `usePreventRemove` from `expo-router` asks for the close button, a pull down, and a tap outside alike. Two things were only found there: Discard has to call the `repeat()` it hands over, because sending the held action again only opens the question again; and the sheet's top bar has to sit inside the `ScrollView`, or it covers the page.
+  - The drawing is a small working copy of the screens, and 172 checks of its own cover every kind of food, every way of closing, and Undo, at two phone widths. It is not in the repo.
+  - Not verified: the design in the app, because none of it is built yet; the largest text sizes; and a finger on a real phone.
+  - Two new cards build it, both before `HW-29`: the Kitchen's sheets (`HW-92`), then Shopping's and Settings (`HW-93`).
+
 ## 2026-12-27
 
 - **The whole Add sheet is drawn (`HW-89`, design only, no app code).** `design/components/AddSheet.md` is new, with a fifteen-frame preview in the design system: the empty sheet, the wait, known and new foods of each kind, fixing and removing a row, Recent chips, the character count, each failure, and room for photos and voice.

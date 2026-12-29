@@ -1,6 +1,6 @@
 # Homewok v1 Spec
 
-Last updated: 2026-12-27. Status: approved by the user on 2026-11-10. The changes listed at the end were approved on the days shown.
+Last updated: 2026-12-28. Status: approved by the user on 2026-11-10. The changes listed at the end were approved on the days shown.
 
 This is the scope of the first version: what we build, in what order, and how we know each step is done. The reasons and the detailed rules live in `docs/decisions.md`. The visual rules live in the Homewok design system: https://claude.ai/artifact/WCfXhKPjTHYSUJrDqFKe7k
 
@@ -13,8 +13,8 @@ v1 is done when the six milestones and the deploy step below are signed off. Usi
 ## In v1
 
 - Sign in with Google.
-- Kitchen: foods grouped by storage, batches, use-soon pills, staples, the edit sheet with an optional spot, and Used up and Used some.
-- Adding food: the quick-add line, Recent chips, the manual edit sheet, photos of a receipt or of the groceries on a table, and voice.
+- Kitchen: foods grouped by storage, batches, use-soon pills, staples, a sheet for each food with an optional spot, and Used up and Used some with Undo.
+- Adding food: a typed list, foods bought before, one food by hand, photos of a receipt or of the groceries on a table, and voice.
 - Shopping list: one tap moves a food to the Kitchen, and Add to list works the other way.
 - Tonight: 3 ideas from current stock, Not tonight, Cook with, Cooked it with leftovers, a planned dinner, and a rough cost per serving.
 - Recipes: its own tab with the recipes you saved or cooked.
@@ -39,8 +39,8 @@ v1 is done when the six milestones and the deploy step below are signed off. Usi
 | Recipe | Ingredients marked have or missing, steps, cost per serving, and Cooked it |
 | Recipes | Its own tab: the recipes you saved or cooked, with an empty state until the first one |
 | Kitchen | Inset grouped list by Fridge, Freezer, Pantry, and Staples, with the add button |
-| Add sheet | Opened with the + on the Kitchen: the quick-add line, Recent chips, Add by hand, the rows to confirm, and later voice and a photo of a receipt or of the groceries |
-| Edit sheet | Name, how a new food is kept track of, amount and unit, storage, optional spot, date, and optional price, all on the phone. An opened row adds Used some, Used up, and Delete, and a staple shows Have, Low, or Out |
+| Add sheet | Opened with the + on the Kitchen, two pages: "What did you buy?", with the text for a list, foods bought before, and one food by hand, then "Does this look right?", with the rows to confirm. Later voice and a photo of a receipt or of the groceries |
+| Food sheet | Opened from a row of the Kitchen, all on the phone: Used some and Used up at the top, then the amount, storage with an optional spot, date, and optional price as rows, and Delete at the end. A staple shows Have, Low, and Out |
 | Shopping list | Items with one-tap checks, and Add to list |
 | Settings | A sheet opened with the gear on every tab: people, foods to avoid, cuisines, reminder time and days, and sign out |
 
@@ -54,7 +54,7 @@ Each milestone ends with something usable on the iOS Simulator or the user's pho
 | - | --------- | --------- | ---------- |
 | 1 | Login | Expo project, Supabase project, Google sign-in, stay signed in, sign out, empty tabs | 1 to 2 weeks |
 | 2 | Kitchen by hand | Tables and row-level security, Kitchen list, edit sheet with an optional spot, Used up and Used some, staples, shopping list, sample data button, CI | 2 to 3 weeks |
-| 3 | Quick add | The AI server in Python and FastAPI, run on the Mac, where Gemini turns a typed list into rows, scored on a set of real typed lists. A first dinner agent on that server, tried in the terminal with a made-up kitchen. A use-by date that fits each new food, Recent chips, rate limits, and two small extras by hand: typing an exact amount, and a bought item back in its last spot | 2 to 3 weeks |
+| 3 | Quick add | The AI server in Python and FastAPI, run on the Mac, where Gemini turns a typed list into rows, scored on a set of real typed lists. A first dinner agent on that server, tried in the terminal with a made-up kitchen. A use-by date that fits each new food, foods bought before, rate limits, the sheets drawn and built again, and two small extras by hand: typing an exact amount, and a bought item back in its last spot | 2 to 3 weeks |
 | 4 | Tonight | The dinner agent from milestone 3 gets its screen and the real kitchen: ideas from stock, recipe page, Cooked it with leftovers, Not tonight, Cook with, planned dinner, cost per serving | 3 weeks |
 | – | Deploy | The AI server as a Docker image on AWS, CI/CD that deploys it when the checks pass, and quick add timed again from the phone | 2 to 3 weeks |
 | 5 | Setup and notification | Setup flow, settings, the daily notification and its back-off rules | 1 to 2 weeks |
@@ -123,3 +123,4 @@ Decided since the spec was approved:
 - Milestone 3, written out (2026-12-20, `HW-85`): the first version of the dinner agent moved here from milestone 4 (`HW-88`), because the user wants to get familiar with agents early, and it adds a sentence to the done-when line. Two cards were split off to keep each one small: the sign-in check and the daily limit (`HW-86`, from `HW-32`), and reading a typed list on the server (`HW-87`, from `HW-29`). Two more hold work that `docs/decisions.md` asked for and no card had: the whole Add sheet's design (`HW-89`), and a use-by date that fits each new food (`HW-90`).
 - Gemini's free tier first (2026-12-21, `HW-33`): milestone 3 starts without a payment method, and moves to prepaid credits when the free tier's limits get in the way.
 - Gemini's paid tier (2026-12-22, `HW-91`): the user moved `homewok-ai` to prepaid credits with auto-reload off and approved the spending limits, which are in `docs/decisions.md` (AI spending limits).
+- The sheets (2026-12-28, `HW-89`): every sheet was drawn again, because the user found them ugly and hard to use, and none drops a change without asking any more. Milestone 3 builds them (`HW-92`, `HW-93`) before the Add sheet. The reasons, and the earlier choices this changes, are in `docs/decisions.md` (Sheets).

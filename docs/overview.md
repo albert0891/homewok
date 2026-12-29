@@ -92,7 +92,7 @@ flowchart TB
         sample["sample<br/>sample kitchen,<br/>development builds only"]
         kitchen["kitchen<br/>Kitchen list, edit sheet,<br/>Used up, staples"]
         shopping["shopping<br/>the list, Add to list,<br/>check off with Undo"]
-        soon["to come:<br/>quick add, Recent chips M3<br/>Tonight and Recipes M4<br/>setup, reminder settings M5<br/>photos, voice, review M6"]
+        soon["to come:<br/>quick add M3<br/>Tonight and Recipes M4<br/>setup, reminder settings M5<br/>photos, voice, review M6"]
     end
 
     rules["rules/<br/>stock, amounts, dates,<br/>shopping list"]
