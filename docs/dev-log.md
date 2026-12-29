@@ -6,7 +6,7 @@
   - The cause was in the design system: "every pressable thing is a capsule", a rule Claude had written and kept following. That rule and `Chip.md` are gone. New are "What goes where in a sheet" in `design/README.md`, and `ActionTile.md`, `DetailRow.md`, and `Toast.md`. No color, size, or type style changed its value.
   - The user asked for one thing in so many words: when a sheet is closed by accident, never drop what is in it without asking.
   - Tried in the real app on the Simulator, with a test page that is not in the repo: `usePreventRemove` from `expo-router` asks for the close button, a pull down, and a tap outside alike. Two things were only found there: Discard has to call the `repeat()` it hands over, because sending the held action again only opens the question again; and the sheet's top bar has to sit inside the `ScrollView`, or it covers the page.
-  - The drawing is a small working copy of the screens, and 172 checks of its own cover every kind of food, every way of closing, and Undo, at two phone widths. It is not in the repo.
+  - The drawing is a small working copy of the screens, and 177 checks of its own cover every kind of food, every way of closing, and Undo, at two phone widths. It is not in the repo.
   - Not verified: the design in the app, because none of it is built yet; the largest text sizes; and a finger on a real phone.
   - Two new cards build it, both before `HW-29`: the Kitchen's sheets (`HW-92`), then Shopping's and Settings (`HW-93`).
 

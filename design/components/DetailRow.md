@@ -13,7 +13,7 @@ One quiet row per detail of a food. It says what is decided, and a tap opens the
 | Amount | "2 lb", "~1 bunch", "2 blocks", "12". Left out while the row is open, because the number is right below | The `Stepper`, and the unit tray under it |
 | Kept in | "Fridge", or "Freezer, Drawer 2" with a spot | The storage tray, and the spots tray under it (`SegmentedControl.md`) |
 | Use by | "Wed, Dec 30", or "about Jan 4" for a guess. The `UseSoonPill` stands beside it, and "Past date, check first" under the label | The calendar, at once. A picked day is no longer a guess |
-| Price | "$8.50" | Nothing below it: the value itself becomes a field after a "$", with the decimal keyboard |
+| Price | "$8.50" | Nothing below it: the value itself becomes a field after a "$", with the decimal keyboard and its Done (`Stepper.md`) |
 
 - **Kept in** estimates the date again while the date is the app's guess. A date someone picked stays, and going back to a purchase's own storage brings its own date back (`HW-13`).
 - **The calendar** is iOS's own inline one. It replaces the old Tomorrow, In 3 days, and In a week, which said less than a calendar and took a line of their own.
