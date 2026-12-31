@@ -1,11 +1,12 @@
 # Stepper
 
-A capsule with minus and plus buttons for changing an amount without the keyboard, paired with chips for common amounts.
+How an amount is changed: a round −, the number, and a round +, inside the Amount row (`DetailRow.md`).
 
-- Steps follow the unit: ½ lb or 2 oz for weight, ½ gal, ½ cup, or 4 fl oz for volume, and 1 for counts. Tapping the number opens the keyboard for an exact value.
-- The value is the amount with its unit, "1½ lb" or "½ gal". A counted food shows a plain number, "12", or a known food's own word, "2 blocks".
-- The quick chips below it are the amounts this household buys most, falling back to ½, 1, and 2 of the unit.
-- Buttons are `tap-target` squares inside a `control-border` capsule; the value uses `headline` weight with tabular numbers.
-- Minus never makes the amount bigger: at one step or less, such as ½ bunch from a chip, it stays and fades, as iOS's own steppers do at their lowest value.
-- The amount grows with the text size, and so do the minus and plus, up to twice their size. In the edit sheet the unit control sits beside the stepper, and from the accessibility text sizes it moves under it, full width.
+- The number is `title-1` with tabular figures, on a short writing line in `control-border`. Its unit, or a counted food's own word, stands beside it in `body` and `ink-muted`: 1½ lb, 2 blocks. A plain count has nothing beside it.
+- **Tap the number to type an exact one** (`HW-63`). The decimal keyboard opens with the amount in it, selected, so typing replaces it, and the line turns `accent`. Done, above the keys, puts the keyboard away, and so does a tap on Save. An empty field or 0 goes back to what it was, its "~" included. The number keyboard has no return key of its own: `returnKeyType="done"` adds the Done.
+- **− and + need no keyboard.** A step follows the unit: ½ lb or 2 oz, ½ gal, ½ cup, or 4 fl oz, and 1 for a count. From 1¾ lb, + goes to 2 and − to 1½, so taps always land on whole steps.
+- − never makes the amount bigger: at one step or less it fades and does nothing.
+- There are no one-tap amounts under it. The usual amount is filled in already, and typing fits every other one.
+- A guess shows its "~" here too. Any change, a new unit included, makes the amount exact.
+- − and + are `canvas` circles of 48px, and they grow with the text up to twice their size.
 - The consumer provides the value, the unit, the step, and the change handler. Everything here runs on the phone with no AI call.
