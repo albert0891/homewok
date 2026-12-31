@@ -1,9 +1,9 @@
 import { useLocalSearchParams } from 'expo-router';
 
-import { EditSheet } from '@/features/kitchen/EditSheet';
+import { StapleSheet } from '@/features/kitchen/StapleSheet';
 
-/** A staple, opened from its Kitchen row: "Edit staple" (HW-17). */
+/** A staple, opened from its Kitchen row (HW-17). */
 export default function StapleRoute() {
   const { ingredient } = useLocalSearchParams<{ ingredient: string }>();
-  return <EditSheet stapleId={ingredient} />;
+  return <StapleSheet ingredientId={ingredient} />;
 }

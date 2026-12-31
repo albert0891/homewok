@@ -10,7 +10,7 @@ type TitleSize = 'largeTitle' | 'title1' | 'title2' | 'title3';
  * text by the same factor, but iOS grows titles less than body text. Each cap is
  * the largest size iOS gives that style, divided by its default size.
  */
-const MAX_GROWTH: Record<TitleSize, number> = {
+export const MAX_GROWTH: Record<TitleSize, number> = {
   largeTitle: 60 / 34,
   title1: 58 / 28,
   title2: 56 / 22,

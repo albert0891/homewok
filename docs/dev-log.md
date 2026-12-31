@@ -1,5 +1,15 @@
 # Dev Log
 
+## 2026-12-31
+
+- **The Kitchen's sheets are rebuilt in the new design (`HW-92`, with `HW-63` inside it).** A food, several purchases of one, and a staple. Adding food keeps its old look until `HW-29`, and Shopping's sheets and Settings until `HW-93`; the four parts only they use wait in `src/components/old/`.
+  - The user chose, before the code: every Delete closes the sheet, so Undo shows at once, also when two or more purchases are left. It is in `docs/decisions.md` (Sheets) and `design/components/BottomSheet.md`.
+  - Code: one route, `/food`, takes the place of the old edit and purchases routes, and turns its own page for one purchase of several. `useCloseSheet` holds the sheet while something would be lost. `usedFood.ts` puts the page's unsaved changes, the use, and the shopping list item into one set of Changes, so one Undo takes all of it back. `createToastStore` gives the Kitchen the toast Shopping had. New rules with tests: `parseQuantity` and `quantityText` for a typed amount, `deductFood` for some purchases only, and `priceValue`.
+  - Found on the Simulator: `selectTextOnFocus` does nothing beside `autoFocus`, so the amount is selected in `onFocus`. The native sheet scrolls a page back to its top each time its height changes, so `SheetPage` puts it back. `LayoutAnimation` does not follow Reduce Motion, so `DetailRow` asks for the setting.
+  - Three design notes now match the app: − and + grow to 1.4 times and not twice, Reduce Motion, and a staple's current level closes the sheet without a toast.
+  - Tried on the iPhone 18 Pro Simulator: all of the card's checks, and those of `HW-63`; the calendar in dark mode with today and another day picked; the largest text size on a liquid; and that Add food and Shopping's sheet and toast still work.
+  - Not verified: a finger on a real phone, VoiceOver itself, and Reduce Motion switched on. When the phone turns dark while the calendar is open, its month title stays black until the row is opened again.
+
 ## 2026-12-28
 
 - **Every sheet is drawn again (`HW-89`, design only, no app code).** The user turned down the Add sheet drawn the day before, and said the older sheets had the same problem: no order of importance, and capsules everywhere. So the whole set was drawn at once: a food, several purchases, a staple, adding food, the shopping list's two sheets, and Settings. The reasons, and the earlier choices this changes, are in `docs/decisions.md` (Sheets). It can be tried here: https://claude.ai/artifact/SPSh5wRbu6QSXZ7AAiui5P (private to the user).

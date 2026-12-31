@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, type TextInputInstance, View } from 'react-native';
 
 import { Button } from '@/components/Button';
-import { SegmentedControl } from '@/components/SegmentedControl';
-import { TextField } from '@/components/TextField';
+import { SegmentedControl } from '@/components/old/SegmentedControl';
+import { TextField } from '@/components/old/TextField';
 import { Title } from '@/components/Title';
 import { type Changes, undoChanges } from '@/data/changes';
 import { useHousehold, useSaveChanges } from '@/data/household';
@@ -24,7 +24,7 @@ import {
   itemSheetFor,
   pickItemKind,
 } from './itemSheet';
-import { showListToast } from './listToast';
+import { listToast } from './listToast';
 
 /** The longest food name the database takes. */
 const NAME_LENGTH = 80;
@@ -66,7 +66,7 @@ export function ListItemSheet({ itemId }: { itemId?: string }) {
   const saved = useRef(false);
   const removal = useRef<Removal | null>(null);
 
-  // Remove is sent once the sheet is gone, as the edit sheet's Delete is (EditSheet.tsx):
+  // Remove is sent once the sheet is gone, as a food's Delete is (useCloseSheet.ts):
   // sent at once, the sheet would say the item is gone while it slides down. The toast
   // shows then too, on the list, and its Undo puts the item back in its place.
   useEffect(
@@ -77,7 +77,7 @@ export function ListItemSheet({ itemId }: { itemId?: string }) {
       const { before, changes, name } = removal.current;
       save(changes);
       const undo = undoChanges(before, changes);
-      showListToast(`${name} ${REMOVED_TOAST}`, () => save(undo));
+      listToast.show(`${name} ${REMOVED_TOAST}`, () => save(undo));
     },
     [save],
   );
@@ -146,7 +146,7 @@ export function ListItemSheet({ itemId }: { itemId?: string }) {
 
       <TextField
         ref={nameField}
-        // The field keeps its own text, and the sheet only listens (see EditSheet.tsx).
+        // The field keeps its own text, and the sheet only listens (see AddFoodSheet.tsx).
         defaultValue={draft.name}
         onChangeText={(name) => {
           change({ name });

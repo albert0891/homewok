@@ -40,10 +40,16 @@ function RootNavigator() {
   const sheet = {
     presentation: 'formSheet',
     sheetAllowedDetents: 'fitToContents',
-    sheetGrabberVisible: true,
+    sheetGrabberVisible: false,
     sheetCornerRadius: radius.sheet,
-    contentStyle: { backgroundColor: colors.surface },
+    contentStyle: { backgroundColor: colors.canvas },
   } as const;
+  // Until a sheet is rebuilt in the new design (HW-29, HW-93), it keeps its old look.
+  const oldSheet = {
+    ...sheet,
+    sheetGrabberVisible: true,
+    contentStyle: { backgroundColor: colors.surface },
+  };
 
   // Each guard decides which screens exist. When someone signs in or out, the
   // router moves them to the right side by itself.
@@ -51,15 +57,13 @@ function RootNavigator() {
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.canvas } }}>
       <Stack.Protected guard={isSignedIn}>
         <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="settings" options={sheet} />
-        <Stack.Screen name="add-food" options={sheet} />
-        <Stack.Screen name="add-item" options={sheet} />
+        <Stack.Screen name="settings" options={oldSheet} />
+        <Stack.Screen name="add-food" options={oldSheet} />
+        <Stack.Screen name="add-item" options={oldSheet} />
         {/* A shopping item's row: its "Edit item" sheet. */}
-        <Stack.Screen name="item" options={sheet} />
-        {/* A food's Kitchen row: its purchases when it has several, and one purchase's sheet. */}
-        <Stack.Screen name="purchases" options={sheet} />
-        <Stack.Screen name="purchase" options={sheet} />
-        {/* A staple's row: its "Edit staple" sheet. */}
+        <Stack.Screen name="item" options={oldSheet} />
+        {/* A food's Kitchen row, and a staple's. */}
+        <Stack.Screen name="food" options={sheet} />
         <Stack.Screen name="staple" options={sheet} />
       </Stack.Protected>
 

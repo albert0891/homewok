@@ -5,7 +5,7 @@
  * Nothing here knows any food. A label such as "block" is only display text.
  */
 import type { Batch, Ingredient } from '@/data/rows';
-import { fromBase, type Kind, type Unit, type UnitId, unitOf } from '@/data/units';
+import { fromBase, type Kind, type UnitId, unitOf } from '@/data/units';
 
 /** An amount as the person sees it: 1.5 with 'lb'. */
 export type Amount = { quantity: number; unit: UnitId };
@@ -69,8 +69,9 @@ function plural(word: string): string {
   return `${word}s`;
 }
 
-/** The word after the number: the unit's, or the counted food's own. */
-function wordFor(unit: Unit, label: string | null, quantity: number): string {
+/** The word after the number: the unit's, or the counted food's own. Empty for a plain count. */
+export function amountWord(quantity: number, unitId: UnitId, label: string | null): string {
+  const unit = unitOf(unitId);
   const many = quantity > 1 + CLOSE_ENOUGH;
 
   if (unit.kind === 'count') {
@@ -82,9 +83,9 @@ function wordFor(unit: Unit, label: string | null, quantity: number): string {
   return many ? (unit.plural ?? unit.word) : unit.word;
 }
 
-/** A number in a unit as text: "1½ lb", "2 blocks", "10". The stepper and its chips show this. */
+/** A number in a unit as text: "1½ lb", "2 blocks", "10". */
 export function formatQuantity(quantity: number, unitId: UnitId, label: string | null): string {
-  const word = wordFor(unitOf(unitId), label, quantity);
+  const word = amountWord(quantity, unitId, label);
   return word === '' ? formatNumber(quantity) : `${formatNumber(quantity)} ${word}`;
 }
 
@@ -132,6 +133,22 @@ export function formatTotal(batches: Batch[]): string {
   }
 
   return [...groups.values()].map(formatSum).join(' + ');
+}
+
+/** What a number keyboard types: "2", "1.75", ".5". */
+const QUANTITY_PATTERN = /^(\d+\.?\d*|\.\d+)$/;
+
+/** Reads a typed amount. Null for an empty field, 0, or anything that is not a number. */
+export function parseQuantity(text: string): number | null {
+  // Some keyboards type a comma for the decimal point.
+  const cleaned = text.trim().replace(',', '.');
+  const quantity = QUANTITY_PATTERN.test(cleaned) ? Number(cleaned) : 0;
+  return quantity > 0 ? quantity : null;
+}
+
+/** An amount as the number keyboard would type it: "1.5" where the page says "1½". */
+export function quantityText(quantity: number): string {
+  return String(Number(quantity.toFixed(2)));
 }
 
 /**

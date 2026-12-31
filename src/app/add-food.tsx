@@ -1,5 +1,5 @@
-import { EditSheet } from '@/features/kitchen/EditSheet';
+import { AddFoodSheet } from '@/features/kitchen/AddFoodSheet';
 
 export default function AddFoodRoute() {
-  return <EditSheet />;
+  return <AddFoodSheet />;
 }

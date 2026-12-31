@@ -23,7 +23,7 @@ import { toDay } from '@/rules/dates';
 import { buyItem, type ShoppingRow, shoppingRows } from '@/rules/shoppingList';
 import { radius, size, space, STACKED_TEXT_SCALE, type, useColors } from '@/theme/theme';
 
-import { hideListToast, showListToast, useListToast } from './listToast';
+import { listToast } from './listToast';
 
 /** The round check's size, from the design system's ShoppingRow. */
 const CHECK_SIZE = 28;
@@ -46,7 +46,7 @@ export function ShoppingScreen() {
   const household = useHousehold();
   const openSheet = useOpenSheet();
   const checkOff = useCheckOff(household);
-  const shown = useListToast();
+  const shown = listToast.useToast();
   const { data } = household;
   const rows = useMemo(() => (data ? shoppingRows(data) : []), [data]);
   // The + in the title row and the empty list's button both open the add sheet.
@@ -55,7 +55,7 @@ export function ShoppingScreen() {
     (itemId: string) => openSheet('/item', { item: itemId }),
     [openSheet],
   );
-  const toast = <Toast toast={shown} onHide={hideListToast} />;
+  const toast = <Toast toast={shown} onHide={listToast.hide} />;
 
   // With nothing to list, the screen is laid out like the other tabs' empty states.
   // The last item checked off empties the list, and its toast stays over the empty state.
@@ -107,7 +107,7 @@ function useCheckOff({ data }: Household) {
 
   // The cleanup runs when the tab loses focus. An item's sheet takes the focus too,
   // and Remove from list shows its toast once the sheet has gone.
-  useFocusEffect(useCallback(() => hideListToast, []));
+  useFocusEffect(useCallback(() => listToast.hide, []));
 
   return useCallback(
     (itemId: string) => {
@@ -122,7 +122,7 @@ function useCheckOff({ data }: Household) {
       }
       save(bought.changes);
       const undo = undoChanges(before, bought.changes);
-      showListToast(bought.toast, () => save(undo));
+      listToast.show(bought.toast, () => save(undo));
     },
     [save],
   );

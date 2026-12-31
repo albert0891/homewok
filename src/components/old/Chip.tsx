@@ -20,7 +20,10 @@ type ChipProps = {
   onPress: () => void;
 };
 
-/** A small capsule for a quick choice, such as a one-tap amount (design/components/Chip.md). */
+/**
+ * A small capsule for a quick choice, such as a one-tap amount. The design has no chips any
+ * more, so this goes once Add food (HW-29) and Shopping's sheets (HW-93) are rebuilt.
+ */
 export function Chip({ label, selected, onPress }: ChipProps) {
   const look = looks(useColors())[selected ? 'picked' : 'unpicked'];
 

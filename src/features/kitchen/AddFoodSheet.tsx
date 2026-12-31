@@ -3,7 +3,6 @@ import * as Crypto from 'expo-crypto';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import {
-  ActionSheetIOS,
   Alert,
   ScrollView,
   StyleSheet,
@@ -14,17 +13,15 @@ import {
 } from 'react-native';
 
 import { Button } from '@/components/Button';
-import { Chip } from '@/components/Chip';
-import { SegmentedControl } from '@/components/SegmentedControl';
-import { TextField } from '@/components/TextField';
+import { Chip } from '@/components/old/Chip';
+import { SegmentedControl } from '@/components/old/SegmentedControl';
+import { TextField } from '@/components/old/TextField';
 import { Title } from '@/components/Title';
-import type { Changes } from '@/data/changes';
 import type { HouseholdData } from '@/data/rows';
 import { useHousehold, useSaveChanges } from '@/data/household';
-import { type StorageId, STORAGES } from '@/data/storages';
+import type { StorageId } from '@/data/storages';
 import type { UnitId } from '@/data/units';
 import { addDays, DATE_CHIPS, type Day, toDate, toDay, dateLine } from '@/rules/dates';
-import { removeBatch, removeFood } from '@/rules/stock';
 import { space, type, useColors } from '@/theme/theme';
 
 import { AMOUNT_KIND_OPTIONS, AmountRow } from './AmountRow';
@@ -32,34 +29,18 @@ import { STATUS_LABELS } from './kitchenList';
 import {
   addFrom,
   type Draft,
-  draftFor,
   EMPTY_DRAFT,
-  editFrom,
-  editStapleFrom,
   listOffer,
   NO_PLACE,
   pickKind,
   pickStorage as pickFoodStorage,
   type Problem,
   sheetFor,
-  stapleSheetFor,
   type Tracking,
 } from './sheetDraft';
 import { askToList } from './askToList';
-import { UsedActions } from './UsedActions';
+import { NAME_LENGTH, PRICE_LENGTH, problemText, SPOT_LENGTH, STORAGE_OPTIONS } from './sheetText';
 import { useToday } from './useToday';
-
-/** The longest food name the database takes. */
-const NAME_LENGTH = 80;
-
-/** The longest spot the database takes, enough for "Basement chest freezer". */
-const SPOT_LENGTH = 30;
-
-/** Room for "99999.99" and a little more, so a long paste is cut, not silently dropped. */
-const PRICE_LENGTH = 10;
-
-/** Fridge, Freezer, and Pantry, in the Kitchen list's order. */
-const STORAGE_OPTIONS = STORAGES.map((storage) => ({ value: storage.id, label: storage.label }));
 
 /** How a new food is kept track of. */
 const KIND_OPTIONS: readonly { value: Tracking; label: string }[] = [
@@ -73,123 +54,45 @@ const LEVEL_OPTIONS = (['have', 'low', 'out'] as const).map((level) => ({
   label: STATUS_LABELS[level],
 }));
 
-/** The sheet's title: adding with the +, or a food's or a staple's Kitchen row. */
-const SHEET_TITLES = { add: 'Add food', food: 'Edit food', staple: 'Edit staple' } as const;
-
-/** What the sheet says when the row it was opened on is gone. */
-const GONE_TEXT = {
-  food: 'This purchase isn’t in the kitchen any more.',
-  staple: 'This staple isn’t in the kitchen any more.',
-} as const;
-
-/** The Delete button's words, as its action sheet says them too. */
-const DELETE_LABELS = { food: 'Delete purchase', staple: 'Delete staple' } as const;
-
-/** What the sheet was opened on: nothing (the +), a purchase, or a staple. */
-function openedOn({ batchId, stapleId }: EditSheetProps): keyof typeof SHEET_TITLES {
-  if (stapleId !== undefined) {
-    return 'staple';
-  }
-  return batchId === undefined ? 'add' : 'food';
-}
-
-/** What the sheet says under a field when Save cannot go through. */
-const PROBLEM_TEXT = {
-  name: 'Type the food’s name first.',
-  price: 'Type a price such as 4.99.',
-} as const;
-
-function problemText(problem: Problem): string {
-  if (problem.kind === 'taken') {
-    return `Another food is already called ${problem.name}.`;
-  }
-  return PROBLEM_TEXT[problem.kind];
-}
-
-type EditSheetProps = {
-  /** The purchase to change. */
-  batchId?: string;
-  /** The staple to change. With neither, the sheet adds a food. */
-  stapleId?: string;
-};
-
-/** What waits until the sheet has closed. */
-type Pending = {
-  /** A confirmed Delete, sent then (see below). */
-  deletion?: Changes;
-  /** The food to offer to put on the shopping list, and the household after the save. */
-  offer?: { data: HouseholdData; ingredientId: string };
-};
+/** What waits until the sheet has closed: a staple saved at Out, to offer for the shopping list. */
+type Offer = { data: HouseholdData; ingredientId: string };
 
 /**
- * The edit sheet (design/components/BottomSheet.md). The + opens it empty to add a
- * food (HW-12), a food's Kitchen row opens it on one purchase to change it (HW-13),
- * and a staple's row opens it as "Edit staple" (HW-17). It
- * runs on the phone with no AI call. What it shows is worked out in sheetDraft.ts, and
- * Save goes through the same queue as every change: the Kitchen shows it at once, and
- * a save the database refuses is undone with an alert. A purchase that is the only one
- * in its Kitchen row also offers Used some and Used up (HW-15). A staple saved at Out
- * asks whether to put it on the shopping list.
+ * The Add food sheet, opened by the Kitchen's + and its empty state (HW-12). It keeps
+ * the old design until HW-29 replaces it. It runs on the phone with no AI call. What it
+ * shows is worked out in sheetDraft.ts, and Save goes through the same queue as every
+ * change. A staple saved at Out asks whether to put it on the shopping list.
  */
-export function EditSheet({ batchId, stapleId }: EditSheetProps) {
+export function AddFoodSheet() {
   const colors = useColors();
   const scheme = useColorScheme();
   const router = useRouter();
   const { data } = useHousehold();
   const save = useSaveChanges();
   const today = useToday();
-  const editing =
-    batchId === undefined ? undefined : data?.batches.find((row) => row.id === batchId);
-  const staple =
-    stapleId === undefined
-      ? undefined
-      : data?.ingredients.find((row) => row.id === stapleId && row.tracking === 'level');
-  const [draft, setDraft] = useState<Draft>(() => {
-    if (staple) {
-      return { ...EMPTY_DRAFT, name: staple.name };
-    }
-    const food = data?.ingredients.find((row) => row.id === editing?.ingredient_id);
-    return editing && food ? draftFor(food, editing) : EMPTY_DRAFT;
-  });
+  const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const nameField = useRef<TextInputInstance>(null);
   const priceField = useRef<TextInputInstance>(null);
   // Once Save has gone through, a second tap while the sheet closes saves nothing more.
   const saved = useRef(false);
-  const pending = useRef<Pending>({});
+  const pending = useRef<Offer | null>(null);
 
-  // Delete is sent once the sheet is gone. Sent at once, the purchase would leave the
-  // data while the sheet is still sliding down, and the sheet would show "isn't in the
-  // kitchen any more" on its way out. This way the row goes as the sheet closes. The
-  // question about the shopping list waits too, since iOS cannot show an alert over a
-  // sheet that is closing.
+  // The question about the shopping list waits until the sheet is gone, since iOS cannot
+  // show an alert over a sheet that is closing.
   useEffect(
     () => () => {
-      const { deletion, offer } = pending.current;
-      if (deletion) {
-        save(deletion);
-      }
-      if (offer) {
-        askToList(offer.data, offer.ingredientId, save);
+      if (pending.current) {
+        const { data: after, ingredientId } = pending.current;
+        askToList(after, ingredientId, (added) => added && save(added));
       }
     },
     [save],
   );
 
-  const sheet = staple
-    ? stapleSheetFor(data, draft, staple)
-    : sheetFor(data, draft, today, editing);
-  const opened = openedOn({ batchId, stapleId });
+  const sheet = sheetFor(data, draft, today);
   const isStaple = sheet.tracking === 'level';
-  // Used some and Used up act on a whole Kitchen row. A row with one purchase opens
-  // this sheet, so they are here. A row with several opens their list first, where
-  // they are instead, and a purchase opened from it has neither (BottomSheet.md).
-  const aloneInRow =
-    editing !== undefined &&
-    data?.batches.filter(
-      (row) => row.ingredient_id === editing.ingredient_id && row.storage === editing.storage,
-    ).length === 1;
 
   // The spot field keeps its own text, as the name field does, so it is drawn again
   // (a new key) only when its text is set from outside: by a chip, by a storage that
@@ -198,17 +101,6 @@ export function EditSheet({ batchId, stapleId }: EditSheetProps) {
   const [spotField, setSpotField] = useState({ key: 0, start: startSpot });
   if (startSpot !== null && startSpot !== spotField.start) {
     setSpotField({ key: spotField.key + 1, start: startSpot });
-  }
-
-  // The purchase or staple was removed while the sheet was on its way, for example by
-  // a save that the database refused and the app undid.
-  if (opened !== 'add' && !editing && !staple) {
-    return (
-      <View style={styles.sheet}>
-        <Title size="title2">{SHEET_TITLES[opened]}</Title>
-        <Text style={[type.body, { color: colors.ink }]}>{GONE_TEXT[opened]}</Text>
-      </View>
-    );
   }
 
   function change(fields: Partial<Draft>) {
@@ -254,7 +146,8 @@ export function EditSheet({ batchId, stapleId }: EditSheetProps) {
       Alert.alert('The kitchen hasn’t loaded yet', 'Try again in a moment.');
       return;
     }
-    const result = saveResult(data);
+    const newIds = { ingredient: Crypto.randomUUID(), batch: Crypto.randomUUID() };
+    const result = addFrom(data, sheet, newIds);
     if ('problem' in result) {
       setProblem(result.problem);
       (result.problem.kind === 'price' ? priceField : nameField).current?.focus();
@@ -262,50 +155,8 @@ export function EditSheet({ batchId, stapleId }: EditSheetProps) {
     }
     saved.current = true;
     save(result.changes);
-    pending.current.offer = listOffer(data, sheet, result.changes) ?? undefined;
+    pending.current = listOffer(data, sheet, result.changes);
     router.back();
-  }
-
-  function saveResult(loaded: HouseholdData) {
-    if (staple && sheet.tracking === 'level') {
-      return editStapleFrom(loaded, sheet, staple.id);
-    }
-    if (editing) {
-      return editFrom(loaded, sheet, editing);
-    }
-    return addFrom(loaded, sheet, { ingredient: Crypto.randomUUID(), batch: Crypto.randomUUID() });
-  }
-
-  function handleDelete() {
-    if (saved.current || !data || opened === 'add') {
-      return;
-    }
-    // When it is the food's last purchase, the food goes too (stock.ts). A staple on
-    // the shopping list stays there as a plain name, as a deleted food's does.
-    let deletion: Changes;
-    if (staple) {
-      deletion = removeFood(staple.id);
-    } else if (editing) {
-      deletion = removeBatch(data, editing.id);
-    } else {
-      return;
-    }
-    // iOS asks first in an action sheet, and Cancel keeps everything (Button.md).
-    ActionSheetIOS.showActionSheetWithOptions(
-      {
-        options: [DELETE_LABELS[opened], 'Cancel'],
-        destructiveButtonIndex: 0,
-        cancelButtonIndex: 1,
-      },
-      (index) => {
-        if (index !== 0 || saved.current) {
-          return;
-        }
-        saved.current = true;
-        pending.current.deletion = deletion;
-        router.back();
-      },
-    );
   }
 
   return (
@@ -315,7 +166,7 @@ export function EditSheet({ batchId, stapleId }: EditSheetProps) {
       keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets
       alwaysBounceVertical={false}>
-      <Title size="title2">{SHEET_TITLES[opened]}</Title>
+      <Title size="title2">Add food</Title>
 
       <TextField
         ref={nameField}
@@ -328,8 +179,7 @@ export function EditSheet({ batchId, stapleId }: EditSheetProps) {
         }}
         placeholder="Food name"
         accessibilityLabel="Food name"
-        // A food being changed is opened for its amount or date more often than its name.
-        autoFocus={!editing && !staple}
+        autoFocus
         autoCapitalize="sentences"
         // Food names come in any language, and autocorrect would change some of them.
         autoCorrect={false}
@@ -337,16 +187,6 @@ export function EditSheet({ batchId, stapleId }: EditSheetProps) {
         returnKeyType="done"
       />
       {problem && problem.kind !== 'price' && <ProblemText problem={problem} />}
-
-      {editing && aloneInRow && (
-        <UsedActions
-          ingredientId={editing.ingredient_id}
-          storage={editing.storage}
-          onUsed={() => {
-            saved.current = true;
-          }}
-        />
-      )}
 
       {/* Only a new food is asked how it is kept track of. A known food keeps its kind. */}
       {sheet.kind !== null && (
@@ -470,11 +310,6 @@ export function EditSheet({ batchId, stapleId }: EditSheetProps) {
       )}
 
       <Button variant="primary" label="Save" onPress={handleSave} />
-
-      {/* Only a purchase or a staple that is already in the kitchen can be deleted. */}
-      {opened !== 'add' && (
-        <Button variant="destructive" label={DELETE_LABELS[opened]} onPress={handleDelete} />
-      )}
     </ScrollView>
   );
 }
