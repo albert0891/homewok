@@ -9,12 +9,12 @@ It has two pages with one question each (`HW-89`, redrawn 2026-12-28), and alway
 The cursor is in the text card, with the keyboard up. Top to bottom:
 
 1. **The question,** as the headline.
-2. **The text card:** `surface` with `radius-lg`, in `body`. It is four lines high, grows to eight, then scrolls. Its placeholder is an example, "ground pork 1 lb, 10 eggs, soy sauce". In milestone 6 the camera and the microphone go in its bottom left corner, so nothing moves.
+2. **The text card:** `surface` with `radius-lg`, in `body`. It is four lines high, grows to eight, then scrolls. Larger text gets fewer lines and not a higher card, so the line being typed stays above the keyboard. Its placeholder is an example, "ground pork 1 lb, 10 eggs, soy sauce". In milestone 6 the camera and the microphone go in its bottom left corner, so nothing moves.
 3. **A message** right under the card, only when there is something to say: see Messages.
 4. **Add one by hand ›** in quiet text, for the page of the same name below. It needs no AI.
 5. **Bought before:** up to six foods as rows, with the name, the last amount in `ink-muted`, and a round + that turns into a tick on `ink`. A second tap takes the food off again. It needs no AI either. A new household has no such list, and a staple is not on it, because it has no purchases.
 
-**Next** at the top right is faded until something is typed or ticked. Only this tap reads the text, never the typing. It opens the second page with what was read and what was ticked.
+**Next** at the top right is faded until something is typed or ticked, or rows are waiting. With rows waiting and nothing typed it goes straight back to them. Only this tap reads the text, never the typing. It opens the second page with what was read and what was ticked.
 
 ## 2. Does this look right?
 
@@ -35,7 +35,7 @@ The cursor is in the text card, with the keyboard up. Top to bottom:
 | Typed without an amount | Scallions, ~1 bunch (the last amount bought) | Lotus root, ~1 lb (the AI's guess) |
 
 - The quiet line has the storage first, then the food's spot, then the date in the Kitchen's words: "about" for a guess, and the weekday for a date the text named. There is no use-soon pill here. The row gets one in the Kitchen.
-- Amounts are in the app's own units, whatever was typed. A staple says "Staple" in `ink-muted` where the amount goes, as in Shopping, and its quiet line follows the level: "Back to Have", or "Set to Low" once that was picked.
+- Amounts are in the app's own units, whatever was typed: 500 g is 17.6 oz. A known food typed in another kind of unit keeps it, so Firm tofu can say 1 lb, and one typed with only a number takes its own word: "firm tofu 3" says 3 blocks. A staple says "Staple" in `ink-muted` where the amount goes, as in Shopping, and its quiet line follows the level: "Back to Have", or "Set to Low" once that was picked.
 - Each row is a purchase of its own, so the same food can be there twice.
 
 **Changing one:** a tap opens it as the next page, the same rows as a food's or a staple's page in the Kitchen. Nothing there acts at once, and ‹ keeps the changes, because nothing is saved yet. "Remove from this list" at its end asks nothing, for the same reason. Removing the last food goes back to the first page.

@@ -10,9 +10,15 @@ Where Logic Lives), so the server passes on what was typed.
 import json
 import logging
 from datetime import date, timedelta
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 
-from pydantic import AfterValidator, BaseModel, Field, StringConstraints
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    Field,
+    StringConstraints,
+    model_validator,
+)
 
 from app.gemini import Gemini
 from app.refusals import Reason, Refusal
@@ -44,6 +50,9 @@ def capital_first(name: str) -> str:
 Label = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=20)
 ]
+
+# Gemini sometimes answers with one of these as a counted food's word.
+NOT_LABELS = {"count", "dozen"}
 
 # Enough for a household's every food, and a bound on what one request sends Gemini.
 MAX_KNOWN_FOODS = 1000
@@ -81,6 +90,10 @@ class FoodRow(BaseModel):
         description="For 'count' only: the food's own word in the singular, such as "
         "'block' or 'bunch'. Null for a plain count, and for weight and volume."
     )
+    label_is_guess: bool = Field(
+        description="True when `label` is a word the text does not give for this "
+        "food, in any language. False when the text gives it, and when label is null."
+    )
     amount_is_guess: bool = Field(
         description="True when the text gives no amount and this is a guess."
     )
@@ -95,6 +108,14 @@ class FoodRow(BaseModel):
     use_by: date | None = Field(
         description="A date the text names for this food. Null when it names none."
     )
+
+    @model_validator(mode="after")
+    def drop_empty_label(self) -> Self:
+        """Drops a label that only repeats the name or the number: "Limes, 4 limes"."""
+        label = (self.label or "").casefold()
+        if label in NOT_LABELS or label in self.name.casefold():
+            self.label = None
+        return self
 
 
 class FoodsFound(BaseModel):
@@ -123,7 +144,9 @@ For each food in the text:
   "a dozen" is 12 count. Never convert one unit into another: "500 g" is 500 g. If
   the unit typed is not one you may answer with, guess the amount in one that is and
   set amount_is_guess. Use "count" for food counted in pieces or packs, with its own word
-  in label when it has one: "2 blocks of tofu" is 2 count with the label "block".
+  in label when it has one: "2 blocks of tofu" is 2 count with the label "block". When
+  the text gives only a number, as in "tofu 2", any label is a guess: set
+  label_is_guess.
 - When the text gives no amount, guess a typical pack size from a US grocery store
   and set amount_is_guess. Give an amount for staples too.
 - storage: where it is usually kept, unless the text says, such as "frozen".

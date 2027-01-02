@@ -117,6 +117,8 @@ uv run --directory server uvicorn app.main:app --reload
 
 `--reload` restarts the server when its code changes. After a change in `.env.local`, stop it and start it again. Stop it with Control-C. Only this Mac can reach it, the Simulator included.
 
+The app calls this server when a typed list is read: tap + in the Kitchen, type "ground pork 1 lb, 10 eggs", and tap Next. It looks for it at `http://localhost:8000`, so the Simulator needs no setting. Anywhere else, set `EXPO_PUBLIC_AI_SERVER_URL` in the main `.env.local`, with no path and no slash at the end, and restart `npm start`. A real phone needs it, because there `localhost` is the phone itself: use the Mac's own address in the home network, such as `http://192.168.1.20:8000`, and start the server with `--host 0.0.0.0`. That has not been tried yet.
+
 Each Gemini call writes one line in the terminal, with the model, the time, the tokens, and what the call costs at the paid tier's prices:
 
 ```text
@@ -125,7 +127,7 @@ INFO:  Gemini gemini-3.5-flash-lite: 1.76 s, 558 tokens in, 728 out, $0.0020 at 
 
 ### Read a list from the terminal
 
-Until the app has its quick add screen (`HW-29`), a script reads a list the way the server does. Each run is one real Gemini call, and uses up one of the day's free calls:
+A script reads a list the way the server does, without the app. Each run is one real Gemini call, about a tenth of a cent:
 
 ```bash
 uv run --directory server python read_list.py "ground pork 1 lb, 10 eggs"
@@ -137,7 +139,7 @@ Name the foods the household already has with `--known`, once for each:
 uv run --directory server python read_list.py "豬絞肉 1 lb" --known "Ground pork"
 ```
 
-It prints one line per food, and the parts of the text that were not read. Amounts are printed as Gemini wrote them, such as `0.5 gal` and `2 block`; the app shows them as `½ gal` and `2 blocks`. When nothing can be read, it prints the reason instead, such as `no_food_found`, `ai_busy` (Gemini is busy or the free calls are used up), or `ai_too_slow`.
+It prints one line per food, and the parts of the text that were not read. Amounts are printed as Gemini wrote them, such as `0.5 gal` and `2 block`, also when it guessed the word; the app shows them as `½ gal` and `2 blocks`, and decides which word to keep. When nothing can be read, it prints the reason instead, such as `no_food_found`, `ai_busy` (Gemini is busy or the free calls are used up), or `ai_too_slow`.
 
 ### Ask for a dinner from the terminal
 

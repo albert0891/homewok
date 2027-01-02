@@ -87,6 +87,7 @@ function toPurchase(sample: SamplePurchase, today: Day): Purchase {
     quantity: sample.quantity,
     unit: sample.unit,
     label: sample.label ?? null,
+    is_estimate: false,
     storage: sample.storage,
     use_by: addDays(today, sample.days),
     date_source: sample.date_source ?? 'estimated',

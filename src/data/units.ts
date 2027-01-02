@@ -68,3 +68,35 @@ export function toBase(quantity: number, unitId: UnitId): number {
 export function fromBase(amount: number, unitId: UnitId): number {
   return amount / unitOf(unitId).size;
 }
+
+/**
+ * Units people type that the app does not show. Each always turns into the same one of
+ * the app's own, whatever the amount (the user, 2027-01-02). `size` is in grams or ml.
+ */
+const OTHER_UNITS = [
+  { id: 'g', size: 1, shownIn: 'oz' },
+  { id: 'kg', size: 1000, shownIn: 'lb' },
+  { id: 'ml', size: 1, shownIn: 'fl oz' },
+  { id: 'l', size: 1000, shownIn: 'gal' },
+  { id: 'qt', size: 946.352946, shownIn: 'gal' },
+  { id: 'pt', size: 473.176473, shownIn: 'cup' },
+] as const satisfies readonly { id: string; size: number; shownIn: UnitId }[];
+
+/** Every unit the AI server may send: the one that was typed, never converted. */
+export type TypedUnitId = UnitId | (typeof OTHER_UNITS)[number]['id'];
+
+export const TYPED_UNIT_IDS: readonly TypedUnitId[] = [
+  ...UNITS.map((unit) => unit.id),
+  ...OTHER_UNITS.map((unit) => unit.id),
+];
+
+/** An amount as it was typed, in a unit the app shows: 500 g is 17.6 oz. */
+export function inAppUnit(
+  quantity: number,
+  typed: TypedUnitId,
+): { quantity: number; unit: UnitId } {
+  const other = OTHER_UNITS.find((unit) => unit.id === typed);
+  return other
+    ? { quantity: fromBase(quantity * other.size, other.shownIn), unit: other.shownIn }
+    : { quantity, unit: typed as UnitId };
+}

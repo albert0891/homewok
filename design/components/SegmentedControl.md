@@ -4,7 +4,7 @@ A tray with a few choices in it, one of them picked: units, storage, and spots. 
 
 - The tray is `canvas` with `radius-md` on a white group. The picked piece is `surface` and bold, the others are plain `ink` text. No outline and no color, so a tray never looks like a row of buttons.
 - Pieces are 38px high in a 44px tray, and their touch area fills it. They share its width equally. Six units are as wide as their words instead, and lb and oz share a short tray in the middle.
-- A label stays on one line. With very large text it shrinks to fit its piece, as in iOS's own controls.
+- A label stays on one line. With very large text it shrinks to fit its piece, as in iOS's own controls. Six units stop growing at 1.3 times, so they stay one size.
 
 **Units.** A food the household knows shows only its own kind's units, the largest first: lb and oz, or gal, cup, and fl oz. A counted food shows no tray, since there is nothing to pick. A new food shows all six, lb, oz, gal, cup, fl oz, and count, and the unit says how the food is kept track of, so nobody is asked about weight, volume, or count first. Changing the unit keeps the number.
 

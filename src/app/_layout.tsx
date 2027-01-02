@@ -44,7 +44,9 @@ function RootNavigator() {
     sheetCornerRadius: radius.sheet,
     contentStyle: { backgroundColor: colors.canvas },
   } as const;
-  // Until a sheet is rebuilt in the new design (HW-29, HW-93), it keeps its old look.
+  // The Add sheet always takes the full height (design/components/AddSheet.md).
+  const fullSheet = { ...sheet, sheetAllowedDetents: [1] };
+  // Until a sheet is rebuilt in the new design (HW-93), it keeps its old look.
   const oldSheet = {
     ...sheet,
     sheetGrabberVisible: true,
@@ -58,7 +60,7 @@ function RootNavigator() {
       <Stack.Protected guard={isSignedIn}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="settings" options={oldSheet} />
-        <Stack.Screen name="add-food" options={oldSheet} />
+        <Stack.Screen name="add-food" options={fullSheet} />
         <Stack.Screen name="add-item" options={oldSheet} />
         {/* A shopping item's row: its "Edit item" sheet. */}
         <Stack.Screen name="item" options={oldSheet} />

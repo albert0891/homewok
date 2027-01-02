@@ -11,6 +11,7 @@ import { fromBase, toBase, type UnitId, unitOf } from '@/data/units';
 import { formatAmount } from './amounts';
 import { type Day, estimateUseBy } from './dates';
 import {
+  afterPurchase,
   cleanLabel,
   cleanName,
   findIngredient,
@@ -182,16 +183,7 @@ export function buyItem(
 
   const bought = boughtAmount(item, known);
   const food = known ?? newIngredient(newIds.ingredient, item.name, unitOf(bought.unit).kind);
-  // Only an amount the person gave is remembered as the usual purchase. A guess is not.
-  const ingredient: Ingredient = bought.is_estimate
-    ? food
-    : {
-        ...food,
-        tracking: unitOf(bought.unit).kind,
-        usual_amount: bought.amount,
-        usual_unit: bought.unit,
-        usual_label: bought.label,
-      };
+  const ingredient = afterPurchase(food, bought);
 
   const storage = ingredient.usual_storage ?? DEFAULT_STORAGE;
   const batch: Batch = {

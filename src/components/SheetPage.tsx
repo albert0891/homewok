@@ -1,6 +1,7 @@
 import { type SFSymbol, SymbolView } from 'expo-symbols';
 import { type PropsWithChildren, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   Pressable,
   ScrollView,
   type ScrollViewInstance,
@@ -26,8 +27,11 @@ type SheetPageProps = PropsWithChildren<{
   /** ✕ on a sheet's first page, ‹ on a page one deeper. */
   leave: keyof typeof LEAVE_BUTTONS;
   onLeave: () => void;
-  /** The page's one main action, at the top right. It is faded until it is `ready`. */
-  main?: { label: string; ready: boolean; onPress: () => void };
+  /**
+   * The page's one main action, at the top right. It is faded until it is `ready`. While
+   * it is `busy`, a spinner takes the place of its words.
+   */
+  main?: { label: string; ready: boolean; busy?: boolean; onPress: () => void };
 }>;
 
 /**
@@ -94,8 +98,9 @@ export function SheetPage({ leave, onLeave, main, children }: SheetPageProps) {
           {main && (
             <Pressable
               accessibilityRole="button"
-              accessibilityState={{ disabled: !main.ready }}
-              disabled={!main.ready}
+              accessibilityLabel={main.label}
+              accessibilityState={{ disabled: !main.ready, busy: main.busy }}
+              disabled={!main.ready || main.busy}
               onPress={main.onPress}
               style={({ pressed }) => [
                 styles.main,
@@ -104,9 +109,17 @@ export function SheetPage({ leave, onLeave, main, children }: SheetPageProps) {
               ]}>
               <Text
                 maxFontSizeMultiplier={BAR_GROWTH}
-                style={[type.headline, { color: main.ready ? colors.onAccent : colors.inkMuted }]}>
+                style={[
+                  type.headline,
+                  { color: main.ready ? colors.onAccent : colors.inkMuted },
+                  // The words keep their room, so the button keeps its width.
+                  main.busy && styles.hidden,
+                ]}>
                 {main.label}
               </Text>
+              {main.busy && (
+                <ActivityIndicator color={colors.onAccent} style={StyleSheet.absoluteFill} />
+              )}
             </Pressable>
           )}
         </View>
@@ -139,6 +152,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: space[4] + space[1],
     borderRadius: radius.pill,
+  },
+  hidden: {
+    opacity: 0,
   },
   pressed: {
     opacity: 0.6,

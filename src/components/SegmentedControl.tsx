@@ -8,6 +8,12 @@ const HIT_SLOP = { top: 3, bottom: 3 };
 /** With this many choices or fewer, the tray is short and sits in the middle. */
 const FEW = 2;
 
+/** With more choices than this, each piece is as wide as its word: a new food's six units. */
+const MANY = 4;
+
+/** How far the words may grow when there are many, so all six still fit at one size. */
+const MANY_GROWTH = 1.3;
+
 type SegmentedControlProps<Value extends string> = {
   options: readonly { value: Value; label: string }[];
   /** Null for none, which only a staple's place allows. */
@@ -22,6 +28,7 @@ export function SegmentedControl<Value extends string>({
   onChange,
 }: SegmentedControlProps<Value>) {
   const colors = useColors();
+  const many = options.length > MANY;
 
   return (
     <View
@@ -31,12 +38,13 @@ export function SegmentedControl<Value extends string>({
         { backgroundColor: colors.canvas },
       ]}>
       {options.map((option) => (
-        <View key={option.value} style={styles.share}>
+        <View key={option.value} style={many ? styles.fit : styles.share}>
           <TrayPiece
             label={option.label}
             picked={option.value === selected}
             onPress={() => onChange(option.value)}
             shrink
+            maxGrowth={many ? MANY_GROWTH : undefined}
           />
         </View>
       ))}
@@ -50,6 +58,8 @@ type TrayPieceProps = {
   onPress: () => void;
   /** Very large text shrinks to fit the piece. Without it, a long label is cut instead. */
   shrink?: boolean;
+  /** How far the label may grow with the text size setting. Without it, all the way. */
+  maxGrowth?: number;
   /** For a piece that starts something, such as New spot. */
   quiet?: boolean;
 };
@@ -60,6 +70,7 @@ export function TrayPiece({
   picked,
   onPress,
   shrink = false,
+  maxGrowth,
   quiet = false,
 }: TrayPieceProps) {
   const colors = useColors();
@@ -79,6 +90,7 @@ export function TrayPiece({
         numberOfLines={1}
         adjustsFontSizeToFit={shrink}
         minimumFontScale={0.5}
+        maxFontSizeMultiplier={maxGrowth}
         style={[
           type.subhead,
           { color: quiet ? colors.inkMuted : colors.ink },
@@ -102,6 +114,10 @@ const styles = StyleSheet.create({
   },
   share: {
     flex: 1,
+  },
+  fit: {
+    flexGrow: 1,
+    flexShrink: 1,
   },
   piece: {
     minHeight: 38,

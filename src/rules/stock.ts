@@ -74,6 +74,8 @@ export type Purchase = {
   unit: UnitId;
   /** A counted food's word: "block". */
   label: string | null;
+  /** True while the amount is a guess nobody has changed, shown with "~". */
+  is_estimate: boolean;
   storage: StorageId;
   use_by: Day;
   date_source: Batch['date_source'];
@@ -83,10 +85,33 @@ export type Purchase = {
 };
 
 /** What a food's sheet can change on a purchase. */
-export type BatchEdit = Omit<Purchase, 'name'> & {
-  /** True while the amount is still the guess it was. One that someone set is exact. */
-  is_estimate: boolean;
-};
+export type BatchEdit = Omit<Purchase, 'name'>;
+
+/**
+ * The food once this much of it is bought. The newest purchase is remembered as its
+ * usual one, except when the amount is a guess, or is in another kind of unit than the
+ * food is counted in. "Firm tofu 1 lb" is kept as typed for that purchase only, and the
+ * food stays counted in blocks (the user, 2027-01-02).
+ */
+export function afterPurchase(
+  food: Ingredient,
+  bought: Pick<Batch, 'amount' | 'unit' | 'label' | 'is_estimate'>,
+): Ingredient {
+  const { kind } = unitOf(bought.unit);
+  // A staple that gets a purchase is counted from now on.
+  const tracking = food.tracking === 'level' ? kind : food.tracking;
+  const counted: Ingredient = { ...food, tracking, status: null };
+
+  if (bought.is_estimate || kind !== tracking) {
+    return counted;
+  }
+  return {
+    ...counted,
+    usual_amount: bought.amount,
+    usual_unit: bought.unit,
+    usual_label: bought.label,
+  };
+}
 
 /**
  * Adds a purchase. The food is created the first time its name is used. After that,
@@ -97,38 +122,28 @@ export function addPurchase(
   purchase: Purchase,
   newIds: { ingredient: string; batch: string },
 ): Changes {
-  const { kind } = unitOf(purchase.unit);
-  const known = findIngredient(data, purchase.name);
-  const amount = toBase(purchase.quantity, purchase.unit);
-  const label = cleanLabel(purchase.unit, purchase.label);
+  const food =
+    findIngredient(data, purchase.name) ??
+    newIngredient(newIds.ingredient, purchase.name, unitOf(purchase.unit).kind);
   const spot = cleanSpot(purchase.spot);
-
-  const ingredient: Ingredient = {
-    ...(known ?? newIngredient(newIds.ingredient, purchase.name, kind)),
-    // The unit says how the food is counted. A staple that gets a purchase is
-    // counted from now on.
-    tracking: kind,
-    status: null,
-    // The newest purchase is remembered as the usual one.
-    usual_amount: amount,
-    usual_unit: purchase.unit,
-    usual_label: label,
-    usual_storage: purchase.storage,
-    usual_spot: spot,
-  };
 
   const batch: Batch = {
     id: newIds.batch,
-    ingredient_id: ingredient.id,
-    amount,
+    ingredient_id: food.id,
+    amount: toBase(purchase.quantity, purchase.unit),
     unit: purchase.unit,
-    label,
-    is_estimate: false,
+    label: cleanLabel(purchase.unit, purchase.label),
+    is_estimate: purchase.is_estimate,
     storage: purchase.storage,
     spot,
     use_by: purchase.use_by,
     date_source: purchase.date_source,
     price_cents: purchase.price_cents,
+  };
+  const ingredient: Ingredient = {
+    ...afterPurchase(food, batch),
+    usual_storage: purchase.storage,
+    usual_spot: spot,
   };
 
   return { ingredients: [ingredient], batches: [batch] };

@@ -26,13 +26,6 @@ const SOON_WORDS = ['Today', 'Tomorrow'];
 /** From this many days away, a date is written with its year. */
 const FAR_DAYS = 300;
 
-/** The one-tap dates in the old Add food form. They go with it (HW-29). */
-export const DATE_CHIPS = [
-  { label: 'Tomorrow', days: 1 },
-  { label: 'In 3 days', days: 3 },
-  { label: 'In a week', days: 7 },
-] as const;
-
 /**
  * Days are moved and compared as midnights in UTC, where every day is exactly 24
  * hours. Local midnights are not: a day is 23 or 25 hours long when the clocks change.

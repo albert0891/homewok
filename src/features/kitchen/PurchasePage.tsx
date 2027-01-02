@@ -1,7 +1,6 @@
 import { useState } from 'react';
 
 import { Button } from '@/components/Button';
-import { animateRows } from '@/components/DetailRow';
 import { SheetName } from '@/components/SheetName';
 import { SheetPage } from '@/components/SheetPage';
 import { askToDiscard, useCloseSheet } from '@/components/useCloseSheet';
@@ -10,7 +9,7 @@ import { useSaveChanges } from '@/data/household';
 import type { Batch, HouseholdData, Ingredient } from '@/data/rows';
 import { removeBatch } from '@/rules/stock';
 
-import { PurchaseRows, type RowId } from './PurchaseRows';
+import { PurchaseRows, useOpenRow } from './PurchaseRows';
 import {
   type Draft,
   draftFor,
@@ -49,7 +48,7 @@ export function PurchasePage({ data, food, batch, onBack }: PurchasePageProps) {
   const save = useSaveChanges();
   const [draft, setDraft] = useState<Draft>(() => draftFor(food, batch));
   const [problem, setProblem] = useState<Problem | null>(null);
-  const [openRow, setOpenRow] = useState<RowId | null>(null);
+  const rows = useOpenRow(null);
 
   const sheet = foodSheetFor(data, draft, today, batch);
   const changed = isChanged(sheet, foodSheetFor(data, draftFor(food, batch), today, batch));
@@ -62,18 +61,13 @@ export function PurchasePage({ data, food, batch, onBack }: PurchasePageProps) {
     setProblem(null);
   }
 
-  function toggle(row: RowId) {
-    animateRows();
-    setOpenRow((current) => (current === row ? null : row));
-  }
-
   // What saving the page would change, or what stops it.
   const edits = changed ? editFrom(data, sheet, batch) : NO_EDITS;
 
   function showProblem(found: Problem) {
     setProblem(found);
     if (found.kind === 'price') {
-      setOpenRow('price');
+      rows.open('price');
     }
   }
 
@@ -143,9 +137,7 @@ export function PurchasePage({ data, food, batch, onBack }: PurchasePageProps) {
         draft={draft}
         sheet={sheet}
         problem={problem}
-        openRow={openRow}
-        onToggle={toggle}
-        onPriceDone={() => setOpenRow((current) => (current === 'price' ? null : current))}
+        rows={rows}
         onChange={change}
         onPickStorage={(storage) => setDraft(pickStorage(data, draft, sheet, storage))}
       />
