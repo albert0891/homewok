@@ -151,6 +151,7 @@ describe('a purchase\'s spot', () => {
       use_by: row.use_by,
       date_source: row.date_source,
       price_cents: null,
+      is_estimate: false,
     } as const;
 
     expect(editBatch(data, row.id, { ...edit, spot: 'Drawer 2' }).batches?.[0]?.spot).toBe('Drawer 2');
@@ -205,12 +206,14 @@ describe('editBatch', () => {
     date_source: guess.date_source,
     price_cents: null,
     spot: null,
+    is_estimate: true,
   } as const;
 
   it('saves the new amount, place, date, and price', () => {
     const changes = editBatch(data, guess.id, {
       ...same,
       quantity: 3,
+      is_estimate: false,
       storage: 'freezer',
       use_by: '2027-02-10',
       date_source: 'estimated',
@@ -226,6 +229,12 @@ describe('editBatch', () => {
     const changes = editBatch(data, guess.id, { ...same, use_by: '2026-11-14', date_source: 'use_by' });
 
     expect(changes.batches?.[0]).toMatchObject({ amount: 2, is_estimate: true, use_by: '2026-11-14' });
+  });
+
+  it('makes a guess exact when the person says the same number is right', () => {
+    const changes = editBatch(data, guess.id, { ...same, is_estimate: false });
+
+    expect(changes.batches?.[0]).toMatchObject({ amount: 2, is_estimate: false });
   });
 
   it('changes nothing for a purchase that is gone', () => {
@@ -381,13 +390,13 @@ describe('deductFood', () => {
     expect(applyChanges(both, changes).batches).toEqual([tofuBatch]);
   });
 
-  describe('in one storage, as a Kitchen row', () => {
+  describe('from some of its purchases, as a Kitchen row', () => {
     const inFridge = batch({ id: id(131), ingredient_id: pork.id, amount: toBase(1, 'lb'), unit: 'lb', label: null, storage: 'fridge' });
     const inFreezer = batch({ id: id(132), ingredient_id: pork.id, amount: toBase(2, 'lb'), unit: 'lb', label: null, storage: 'freezer' });
     const twoPlaces = household({ ingredients: [pork], batches: [inFridge, inFreezer] });
 
     it('uses up only the fridge purchases, and the freezer one stays', () => {
-      const { changes, usedUp } = deductFood(twoPlaces, pork.id, { how: 'all' }, 'fridge');
+      const { changes, usedUp } = deductFood(twoPlaces, pork.id, { how: 'all' }, [inFridge.id]);
 
       expect(changes).toEqual({ batches: [], removeBatches: [inFridge.id] });
       // Ground pork is still in the freezer, so the food is not used up.
@@ -395,7 +404,7 @@ describe('deductFood', () => {
     });
 
     it('halves only the fridge purchases', () => {
-      const { changes } = deductFood(twoPlaces, pork.id, { how: 'some' }, 'fridge');
+      const { changes } = deductFood(twoPlaces, pork.id, { how: 'some' }, [inFridge.id]);
 
       expect(changes.removeBatches).toEqual([]);
       expect(changes.batches).toHaveLength(1);
@@ -406,7 +415,7 @@ describe('deductFood', () => {
     it('uses the food up when its last storage is used up', () => {
       const fridgeOnly = household({ ingredients: [pork], batches: [inFridge] });
 
-      expect(deductFood(fridgeOnly, pork.id, { how: 'all' }, 'fridge').usedUp).toBe(true);
+      expect(deductFood(fridgeOnly, pork.id, { how: 'all' }, [inFridge.id]).usedUp).toBe(true);
     });
   });
 });

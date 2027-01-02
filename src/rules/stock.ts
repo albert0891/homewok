@@ -82,8 +82,11 @@ export type Purchase = {
   spot: string | null;
 };
 
-/** What the edit sheet can change on a purchase. */
-export type BatchEdit = Omit<Purchase, 'name'>;
+/** What a food's sheet can change on a purchase. */
+export type BatchEdit = Omit<Purchase, 'name'> & {
+  /** True while the amount is still the guess it was. One that someone set is exact. */
+  is_estimate: boolean;
+};
 
 /**
  * Adds a purchase. The food is created the first time its name is used. After that,
@@ -160,25 +163,21 @@ export function addStaple(data: HouseholdData, entry: StapleEntry, newId: string
   };
 }
 
-/** Saves what the edit sheet changed on one purchase. */
+/** Saves what a food's sheet changed on one purchase. */
 export function editBatch(data: HouseholdData, batchId: string, edit: BatchEdit): Changes {
   const batch = data.batches.find((row) => row.id === batchId);
   if (!batch) {
     return {};
   }
 
-  const amount = toBase(edit.quantity, edit.unit);
-  const sameAmount = edit.unit === batch.unit && Math.abs(amount - batch.amount) < NOTHING_LEFT;
-
   return {
     batches: [
       {
         ...batch,
-        amount,
+        amount: toBase(edit.quantity, edit.unit),
         unit: edit.unit,
         label: cleanLabel(edit.unit, edit.label),
-        // An amount the person typed is exact. One they left alone stays a guess if it was one.
-        is_estimate: sameAmount ? batch.is_estimate : false,
+        is_estimate: edit.is_estimate,
         storage: edit.storage,
         spot: cleanSpot(edit.spot),
         use_by: edit.use_by,
@@ -301,7 +300,7 @@ function takeFrom(batches: Batch[], used: Used): Taken {
 
 /**
  * The deduction rule: takes what was used out of a food, from the purchase with the
- * soonest date first. Given a storage, it only takes from the purchases there, as a
+ * soonest date first. Given the ids of some purchases, it only takes from those, as a
  * Kitchen row's Used some and Used up do. `usedUp` is true when nothing of the food is
  * left anywhere, so the screen can offer "Add to list".
  *
@@ -312,11 +311,11 @@ export function deductFood(
   data: HouseholdData,
   ingredientId: string,
   used: Used,
-  storage?: StorageId,
+  only?: readonly string[],
 ): { changes: Changes; usedUp: boolean } {
   const all = data.batches.filter((batch) => batch.ingredient_id === ingredientId);
   const batches = soonestFirst(
-    storage === undefined ? all : all.filter((batch) => batch.storage === storage),
+    only === undefined ? all : all.filter((batch) => only.includes(batch.id)),
   );
   const taken = takeFrom(batches, used);
 

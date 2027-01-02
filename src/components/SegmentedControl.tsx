@@ -2,24 +2,20 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { radius, space, type, useColors } from '@/theme/theme';
 
-/** A segment is drawn 36pt tall, and this makes it as easy to hit as a 44pt control. */
-const HIT_SLOP = { top: 4, bottom: 4 };
+/** A piece is drawn 38pt tall in its tray, and this makes the whole tray's height work. */
+const HIT_SLOP = { top: 3, bottom: 3 };
 
-type Option<Value extends string> = { value: Value; label: string };
+/** With this many choices or fewer, the tray is short and sits in the middle. */
+const FEW = 2;
 
 type SegmentedControlProps<Value extends string> = {
-  /** Two to four of them. */
-  options: readonly Option<Value>[];
+  options: readonly { value: Value; label: string }[];
   /** Null for none, which only a staple's place allows. */
   selected: Value | null;
   onChange: (value: Value) => void;
 };
 
-/**
- * A row of two to four choices with one of them on: how a new food is kept track of,
- * the unit, a staple's level, and the storage place in the edit sheet
- * (design/components/SegmentedControl.md). A staple's place may have none on.
- */
+/** A tray with a few choices in it, one of them picked (design/components/SegmentedControl.md). */
 export function SegmentedControl<Value extends string>({
   options,
   selected,
@@ -29,63 +25,94 @@ export function SegmentedControl<Value extends string>({
 
   return (
     <View
-      style={[styles.control, { backgroundColor: colors.surface, borderColor: colors.controlBorder }]}>
-      {options.map((option) => {
-        const on = option.value === selected;
-        return (
-          <Pressable
-            key={option.value}
-            accessibilityRole="button"
-            accessibilityState={{ selected: on }}
+      style={[
+        styles.tray,
+        options.length <= FEW && styles.short,
+        { backgroundColor: colors.canvas },
+      ]}>
+      {options.map((option) => (
+        <View key={option.value} style={styles.share}>
+          <TrayPiece
+            label={option.label}
+            picked={option.value === selected}
             onPress={() => onChange(option.value)}
-            hitSlop={HIT_SLOP}
-            style={({ pressed }) => [
-              styles.segment,
-              on && { backgroundColor: colors.accentTint },
-              pressed && !on && styles.pressed,
-            ]}>
-            <Text
-              // One line: with very large text a word shrinks to fit its segment, as in
-              // iOS's own segmented controls, rather than breaking in the middle.
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.5}
-              style={[
-                type.subhead,
-                styles.label,
-                { color: on ? colors.accentInk : colors.ink },
-                on && styles.onLabel,
-              ]}>
-              {option.label}
-            </Text>
-          </Pressable>
-        );
-      })}
+            shrink
+          />
+        </View>
+      ))}
     </View>
   );
 }
 
+type TrayPieceProps = {
+  label: string;
+  picked: boolean;
+  onPress: () => void;
+  /** Very large text shrinks to fit the piece. Without it, a long label is cut instead. */
+  shrink?: boolean;
+  /** For a piece that starts something, such as New spot. */
+  quiet?: boolean;
+};
+
+/** One choice in a tray. The picked one is `surface` and bold, never color alone. */
+export function TrayPiece({
+  label,
+  picked,
+  onPress,
+  shrink = false,
+  quiet = false,
+}: TrayPieceProps) {
+  const colors = useColors();
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected: picked }}
+      onPress={onPress}
+      hitSlop={HIT_SLOP}
+      style={({ pressed }) => [
+        styles.piece,
+        picked && { backgroundColor: colors.surface },
+        pressed && !picked && styles.pressed,
+      ]}>
+      <Text
+        numberOfLines={1}
+        adjustsFontSizeToFit={shrink}
+        minimumFontScale={0.5}
+        style={[
+          type.subhead,
+          { color: quiet ? colors.inkMuted : colors.ink },
+          picked && styles.pickedLabel,
+        ]}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
-  control: {
+  tray: {
     flexDirection: 'row',
-    padding: 2,
-    borderWidth: 1,
+    padding: 3,
     borderRadius: radius.md,
   },
-  segment: {
+  short: {
+    width: 200,
+    alignSelf: 'center',
+  },
+  share: {
     flex: 1,
-    minHeight: 36,
+  },
+  piece: {
+    minHeight: 38,
+    maxWidth: '100%',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: space[2],
-    // Inside the outline's 2pt of padding, so the corners stay parallel.
-    borderRadius: radius.md - 2,
+    paddingHorizontal: space[3],
+    // Inside the tray's 3pt of padding, so the corners stay parallel.
+    borderRadius: radius.md - 3,
   },
-  label: {
-    textAlign: 'center',
-  },
-  // The picked segment is bolder too, so it never differs by color alone.
-  onLabel: {
+  pickedLabel: {
     fontWeight: '600',
   },
   pressed: {

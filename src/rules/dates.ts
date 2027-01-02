@@ -26,7 +26,7 @@ const SOON_WORDS = ['Today', 'Tomorrow'];
 /** From this many days away, a date is written with its year. */
 const FAR_DAYS = 300;
 
-/** The one-tap dates in the edit sheet. */
+/** The one-tap dates in the old Add food form. They go with it (HW-29). */
 export const DATE_CHIPS = [
   { label: 'Tomorrow', days: 1 },
   { label: 'In 3 days', days: 3 },
@@ -91,14 +91,18 @@ export function soonestFirst<Row extends { id: string; use_by: Day }>(rows: Row[
  */
 export type DateNote = { type: 'soon' | 'past' | 'later'; text: string };
 
-function laterText(useBy: Day, isGuess: boolean, days: number): string {
+/**
+ * A use-by date alone, as a food's sheet shows it beside the words "Use by":
+ * "Wed, Dec 30" for a real date, "about Jan 4" for a guess, "Jan 4, 2028" for a far one.
+ */
+export function dateValue(useBy: Day, source: Batch['date_source'], today: Day): string {
   // A guess always says so, and gives no weekday it cannot stand behind.
-  const about = isGuess ? 'about ' : '';
+  const about = source === 'estimated' ? 'about ' : '';
 
-  if (days >= FAR_DAYS) {
-    return `Use by ${about}${monthAndDate(useBy)}, ${useBy.slice(0, 4)}`;
+  if (daysUntil(useBy, today) >= FAR_DAYS) {
+    return `${about}${monthAndDate(useBy)}, ${useBy.slice(0, 4)}`;
   }
-  return isGuess ? `Use by about ${monthAndDate(useBy)}` : `Use by ${formatDay(useBy)}`;
+  return source === 'estimated' ? `about ${monthAndDate(useBy)}` : formatDay(useBy);
 }
 
 export function dateNote(useBy: Day, source: Batch['date_source'], today: Day): DateNote {
@@ -110,16 +114,16 @@ export function dateNote(useBy: Day, source: Batch['date_source'], today: Day): 
   if (days <= USE_SOON_DAYS) {
     return { type: 'soon', text: SOON_WORDS[days] ?? `${days} days` };
   }
-  return { type: 'later', text: laterText(useBy, source === 'estimated', days) };
+  return { type: 'later', text: dateLine(useBy, source, today) };
 }
 
 /**
- * The date line in the edit sheet, in the same words as the Kitchen list's meta line:
- * "Use by about Nov 19" for a guess, "Use by Thu, Nov 19" for a date from the package.
- * A near date is written as a date here too, since the sheet has no use-soon pill.
+ * The date as a line of its own: "Use by about Nov 19" for a guess, "Use by Thu, Nov 19"
+ * for a date from the package. A near date is written as a date here too, for the
+ * places that have no use-soon pill, such as a food's list of purchases.
  */
 export function dateLine(useBy: Day, source: Batch['date_source'], today: Day): string {
-  return laterText(useBy, source === 'estimated', daysUntil(useBy, today));
+  return `Use by ${dateValue(useBy, source, today)}`;
 }
 
 /** The app's guess at a use-by date for food that goes into a storage place today. */

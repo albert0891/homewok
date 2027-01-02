@@ -1,8 +1,8 @@
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { Chip } from '@/components/Chip';
-import { SegmentedControl } from '@/components/SegmentedControl';
-import { Stepper } from '@/components/Stepper';
+import { Chip } from '@/components/old/Chip';
+import { SegmentedControl } from '@/components/old/SegmentedControl';
+import { Stepper } from '@/components/old/Stepper';
 import { type Kind, type UnitId, unitOf } from '@/data/units';
 import { formatQuantity } from '@/rules/amounts';
 import { space, STACKED_TEXT_SCALE } from '@/theme/theme';
@@ -19,6 +19,8 @@ export const AMOUNT_KIND_OPTIONS: readonly { value: Kind; label: string }[] = [
 /** Amounts closer than this are the same, so a one-tap amount shows as picked. */
 const SAME_AMOUNT = 1e-9;
 
+// The old look, for the sheets that are not rebuilt yet: Add food (HW-29) and Shopping's
+// (HW-93). The new one is AmountEditor.
 type AmountRowProps = {
   quantity: number;
   unit: UnitId;

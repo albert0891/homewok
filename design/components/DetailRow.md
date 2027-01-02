@@ -20,4 +20,4 @@ One quiet row per detail of a food. It says what is decided, and a tap opens the
 - **Price** takes "4", "4.99", or ".5". Anything else says "Type a price such as 4.99." under the row when Save is tapped, and is never saved as a made-up price.
 - A staple has only Kept in, and it may stay "Not set". A shopping item has only Amount.
 
-The consumer provides the label, the value, whether it is open, and what is inside. In React Native, `LayoutAnimation` with its ease-in-ease-out preset opens a row, and it follows Reduce Motion.
+The consumer provides the label, the value, whether it is open, and what is inside. In React Native, `LayoutAnimation` with its ease-in-ease-out preset opens a row. It does not follow Reduce Motion by itself, so the app asks for that setting and skips the animation when it is on.

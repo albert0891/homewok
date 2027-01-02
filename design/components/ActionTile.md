@@ -13,12 +13,12 @@ They act on the whole Kitchen row, every purchase of the food in that storage. N
 
 - **Used some** halves what is left and marks it as a guess ("~"), an egg and a block of tofu included.
 - **Used up** removes the row's purchases and keeps the food with its usual purchase. When nothing of it is left in any storage and it is not on the list yet, a system alert then asks "Add Milk to the shopping list?", with Not now and Add to list (`HW-15`).
-- Changes made on the page before the tap are saved with it, so nothing is lost and nothing is asked. When the page cannot be saved, because the name is taken, the tap does nothing but say so.
+- Changes made on the page before the tap are saved with it, so nothing is lost and nothing is asked. When the page cannot be saved, because the name is taken or the price cannot be read, the tap does nothing but say so.
 
 ## A staple: Have, Low, and Out
 
 - Three tiles, centered, with no result line. The level now is filled with `ink`, its label and the jar's lines turn `canvas`, and the jar's contents turn `accent`.
-- On a staple's own sheet a tap sets the level and closes the sheet. Out then asks "Add Soy sauce to the shopping list?", unless it is listed already (`HW-17`).
+- On a staple's own sheet a tap sets the level and closes the sheet. Out then asks "Add Soy sauce to the shopping list?", unless it is listed already (`HW-17`). The level it already has closes the sheet with no toast, since nothing changed.
 - On a page that adds food, the same three tiles only pick, because nothing is saved there before Add. A new staple starts at Have.
 
 The consumer provides the label, the jar's level, the result, whether it is the one picked, and the press handler. A spoken label holds the result too: "Used some, about 1 lb left".

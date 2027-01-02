@@ -8,5 +8,5 @@ How an amount is changed: a round −, the number, and a round +, inside the Amo
 - − never makes the amount bigger: at one step or less it fades and does nothing.
 - There are no one-tap amounts under it. The usual amount is filled in already, and typing fits every other one.
 - A guess shows its "~" here too. Any change, a new unit included, makes the amount exact.
-- − and + are `canvas` circles of 48px, and they grow with the text up to twice their size.
+- − and + are `canvas` circles of 48px, and they grow with the text up to 1.4 times their size, so the number between them keeps its room.
 - The consumer provides the value, the unit, the step, and the change handler. Everything here runs on the phone with no AI call.

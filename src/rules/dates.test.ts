@@ -1,4 +1,4 @@
-import { addDays, dateNote, daysUntil, estimateUseBy, formatDay, toDate, toDay, dateLine } from './dates';
+import { addDays, dateNote, dateValue, daysUntil, estimateUseBy, formatDay, toDate, toDay, dateLine } from './dates';
 
 // Thursday, November 12, 2026.
 const today = '2026-11-12';
@@ -104,6 +104,14 @@ describe('estimateUseBy', () => {
     expect(estimateUseBy('fridge', today)).toBe('2026-11-19');
     expect(estimateUseBy('freezer', today)).toBe('2027-02-10');
     expect(estimateUseBy('pantry', today)).toBe('2027-05-11');
+  });
+});
+
+describe('dateValue', () => {
+  it('is the date alone, for a row whose label says Use by', () => {
+    expect(dateValue('2026-11-13', 'use_by', today)).toBe('Fri, Nov 13');
+    expect(dateValue('2026-11-19', 'estimated', today)).toBe('about Nov 19');
+    expect(dateValue('2027-11-12', 'best_by', today)).toBe('Nov 12, 2027');
   });
 });
 

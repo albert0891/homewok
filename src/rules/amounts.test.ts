@@ -1,7 +1,16 @@
 import { batch } from '@/data/testRows';
 import { toBase } from '@/data/units';
 
-import { formatAmount, formatNumber, formatQuantity, formatTotal, nudge } from './amounts';
+import {
+  amountWord,
+  formatAmount,
+  formatNumber,
+  formatQuantity,
+  formatTotal,
+  nudge,
+  parseQuantity,
+  quantityText,
+} from './amounts';
 
 describe('formatNumber', () => {
   it.each([
@@ -106,6 +115,45 @@ describe('formatTotal', () => {
 
   it('is empty when there is nothing', () => {
     expect(formatTotal([])).toBe('');
+  });
+});
+
+describe('amountWord', () => {
+  it('is the unit, or the counted food\'s own word, for that many', () => {
+    expect(amountWord(1.5, 'lb', null)).toBe('lb');
+    expect(amountWord(2, 'cup', null)).toBe('cups');
+    expect(amountWord(2, 'count', 'block')).toBe('blocks');
+    expect(amountWord(1, 'count', 'block')).toBe('block');
+  });
+
+  it('is empty for a plain count', () => {
+    expect(amountWord(12, 'count', null)).toBe('');
+  });
+});
+
+describe('parseQuantity', () => {
+  it.each([
+    ['1.75', 1.75],
+    ['.5', 0.5],
+    ['2.', 2],
+    [' 12 ', 12],
+    // Some keyboards type a comma for the decimal point.
+    ['1,5', 1.5],
+  ])('reads %p as %p', (text, quantity) => {
+    expect(parseQuantity(text)).toBe(quantity);
+  });
+
+  it.each(['', ' ', '0', '0.0', '.', '1.2.3', '-1', '1e3', 'abc'])('reads %p as no amount', (text) => {
+    expect(parseQuantity(text)).toBeNull();
+  });
+});
+
+describe('quantityText', () => {
+  it('writes the number as a number keyboard types it, not as a fraction', () => {
+    expect(quantityText(1.5)).toBe('1.5');
+    expect(quantityText(2)).toBe('2');
+    expect(quantityText(1 / 3)).toBe('0.33');
+    expect(quantityText(1.9999999999)).toBe('2');
   });
 });
 

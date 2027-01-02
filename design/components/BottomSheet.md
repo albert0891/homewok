@@ -48,7 +48,7 @@ It is the same page for every kind of food. Only Amount differs:
 
 A Kitchen row with more than one purchase opens on the food's name, "2 purchases in the fridge" under it, the two tiles, which act on all of them, and one row per purchase: its amount, its spot and date, and ›. A tap opens that purchase as the next page, with ‹ and without the tiles.
 
-Save and ‹ come back to the list, which shows the change. When a delete or a move leaves only one purchase there, or none, the sheet closes by itself.
+Save and ‹ come back to the list, which shows the change. When a move leaves only one purchase there, or none, the sheet closes by itself. Delete always closes it, however many are left, so its toast with Undo shows at once (the user, 2026-12-31).
 
 ## A staple
 
@@ -67,4 +67,5 @@ The headline "Settings", then rows in white groups: "Signed in as" with the addr
 
 - Use the native form sheet, with `sheetGrabberVisible` off and `canvas` behind the content. Everything runs on the phone, so a sheet opens at once, and a save shows before the database confirms it.
 - The bar is the first child inside the `ScrollView`, with `stickyHeaderIndices={[0]}` and one extra `View` around its row. Beside the `ScrollView` it covers the page, because the native sheet expects the `ScrollView` to be its only child.
+- Each time the page's height changes, the native sheet sends a scrolled page back to its top. `SheetPage` puts it back where it was. It shows at the largest text sizes, where opening a row used to lose the row.
 - `usePreventRemove` from `expo-router` holds the sheet for ✕, the pull, and the tap outside, and hands over `repeat()`, which Discard calls to close it. ‹ is our own button, so it asks through our own function. Tried on the Simulator on 2026-12-28.

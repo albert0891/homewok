@@ -1,4 +1,5 @@
-import { useMemo } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useMemo } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -14,10 +15,13 @@ import { EmptyState } from '@/components/EmptyState';
 import { Screen } from '@/components/Screen';
 import { useOpenSheet } from '@/components/useOpenSheet';
 import { Title } from '@/components/Title';
+import { Toast } from '@/components/Toast';
+import { UseSoonPill } from '@/components/UseSoonPill';
 import { type Household, useHousehold } from '@/data/household';
 import { radius, size, space, STACKED_TEXT_SCALE, type, useColors } from '@/theme/theme';
 
 import { type KitchenRow, type KitchenSection, kitchenSections, rowLabel } from './kitchenList';
+import { kitchenToast } from './kitchenToast';
 import { useToday } from './useToday';
 
 /**
@@ -31,38 +35,33 @@ export function KitchenScreen() {
   const openSheet = useOpenSheet();
   const { data } = household;
   const sections = useMemo(() => (data ? kitchenSections(data, today) : []), [data, today]);
-  // The + in the title row and the empty kitchen's button both open the edit sheet.
+  const toast = <Toast toast={kitchenToast.useToast()} onHide={kitchenToast.hide} />;
+  // The + in the title row and the empty kitchen's button both open the Add food sheet.
   const addFood = { label: 'Add food', onPress: () => openSheet('/add-food') };
 
-  // A row with one purchase opens it. A row with several lists them first. A staple's
-  // row opens "Edit staple" (HW-17).
+  // Leaving the tab hides the toast. A sheet takes the focus too, and shows its own
+  // toast once it has gone.
+  useFocusEffect(useCallback(() => kitchenToast.hide, []));
+
   function openRow(row: KitchenRow, section: KitchenSection) {
     if (section.id === 'staples') {
       openSheet('/staple', { ingredient: row.ingredientId });
       return;
     }
-    const [only, ...others] = row.batchIds;
-    if (only === undefined) {
-      return;
-    }
-    if (others.length === 0) {
-      openSheet('/purchase', { batch: only });
-    } else {
-      openSheet('/purchases', { ingredient: row.ingredientId, storage: section.id });
-    }
+    openSheet('/food', { ingredient: row.ingredientId, storage: section.id });
   }
 
   // With nothing to list, the screen is laid out like the other tabs' empty states,
   // centered in the same place.
   if (sections.length === 0) {
     return (
-      <Screen title="Kitchen" add={addFood}>
+      <Screen title="Kitchen" add={addFood} overlay={toast}>
         <NothingToList household={household} addFood={addFood} />
       </Screen>
     );
   }
   return (
-    <Screen title="Kitchen" list add={addFood}>
+    <Screen title="Kitchen" list add={addFood} overlay={toast}>
       <SectionList
         sections={sections}
         keyExtractor={(row) => row.key}
@@ -175,14 +174,7 @@ function FoodRow({ row, section, first, last, onOpen }: FoodRowProps) {
       </View>
       <View style={[styles.trailing, stacked && styles.stackedTrailing]}>
         {/* A use-soon pill, or a staple's Low or Out, which stands out the same way. */}
-        {[row.pill, row.level].map(
-          (text) =>
-            text && (
-              <View key={text} style={[styles.pill, { backgroundColor: colors.accentTint }]}>
-                <Text style={[type.caption, { color: colors.accentInk }]}>{text}</Text>
-              </View>
-            ),
-        )}
+        {[row.pill, row.level].map((text) => text && <UseSoonPill key={text} text={text} />)}
         {row.warning && (
           <Text style={[type.caption, { color: colors.danger }]}>
             {row.warning}
@@ -260,11 +252,6 @@ const styles = StyleSheet.create({
   // Stacked, it has the whole row, and a long warning and the amount may wrap.
   stackedTrailing: {
     flexWrap: 'wrap',
-  },
-  pill: {
-    borderRadius: radius.pill,
-    paddingHorizontal: space[2],
-    paddingVertical: 2,
   },
   amount: {
     fontVariant: ['tabular-nums'],
