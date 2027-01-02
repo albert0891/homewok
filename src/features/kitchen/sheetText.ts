@@ -20,6 +20,11 @@ export const STORAGE_OPTIONS: readonly { value: StorageId; label: string }[] = S
   (storage) => ({ value: storage.id, label: storage.label }),
 );
 
+/** "1 item", "8 items". */
+export function itemCount(count: number): string {
+  return count === 1 ? '1 item' : `${count} items`;
+}
+
 const PROBLEM_TEXT = {
   name: 'Type the food’s name first.',
   price: 'Type a price such as 4.99.',

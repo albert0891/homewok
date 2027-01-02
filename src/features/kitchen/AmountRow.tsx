@@ -19,8 +19,8 @@ export const AMOUNT_KIND_OPTIONS: readonly { value: Kind; label: string }[] = [
 /** Amounts closer than this are the same, so a one-tap amount shows as picked. */
 const SAME_AMOUNT = 1e-9;
 
-// The old look, for the sheets that are not rebuilt yet: Add food (HW-29) and Shopping's
-// (HW-93). The new one is AmountEditor.
+// The old look, for Shopping's sheets, which are not rebuilt yet (HW-93). The new one is
+// AmountEditor.
 type AmountRowProps = {
   quantity: number;
   unit: UnitId;

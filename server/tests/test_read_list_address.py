@@ -15,6 +15,7 @@ EGGS = {
     "amount": 10,
     "unit": "count",
     "label": None,
+    "label_is_guess": False,
     "amount_is_guess": False,
     "is_staple": False,
     "storage": "fridge",

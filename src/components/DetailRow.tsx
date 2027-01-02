@@ -120,28 +120,43 @@ export function DetailRow({
   );
 }
 
-/** A row that opens another page of the sheet: what it is, a quiet line under it, and ›. */
-export function PageRow({
-  title,
-  line,
-  onPress,
-}: {
+type PageRowProps = {
   title: string;
   line: string | null;
+  /** At the right, such as the amount. */
+  value?: string;
+  /** For a value that is no amount, such as "Staple". */
+  quietValue?: boolean;
   onPress: () => void;
-}) {
+};
+
+/** A row that opens another page of the sheet: what it is, a quiet line under it, and ›. */
+export function PageRow({ title, line, value, quietValue = false, onPress }: PageRowProps) {
   const colors = useColors();
+  const stacked = useWindowDimensions().fontScale >= STACKED_TEXT_SCALE;
 
   return (
     <Pressable
       accessibilityRole="button"
       // Without this, VoiceOver reads the › as "Forward".
-      accessibilityLabel={[title, line].filter(Boolean).join(', ')}
+      accessibilityLabel={[title, value?.replaceAll('~', 'about '), line].filter(Boolean).join(', ')}
       onPress={onPress}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-      <View style={styles.page}>
-        <Text style={[type.body, styles.valueText, { color: colors.ink }]}>{title}</Text>
-        {line && <Text style={[type.subhead, { color: colors.inkMuted }]}>{line}</Text>}
+      <View style={[styles.words, stacked && styles.stacked]}>
+        <View style={!stacked && styles.page}>
+          <Text style={[type.body, styles.tabular, { color: colors.ink }]}>{title}</Text>
+          {line && <Text style={[type.subhead, { color: colors.inkMuted }]}>{line}</Text>}
+        </View>
+        {value !== undefined && (
+          <Text
+            style={[
+              type.body,
+              styles.tabular,
+              { color: quietValue ? colors.inkMuted : colors.ink },
+            ]}>
+            {value}
+          </Text>
+        )}
       </View>
       <Chevron symbol="chevron.right" />
     </Pressable>
@@ -200,6 +215,9 @@ const styles = StyleSheet.create({
   },
   valueText: {
     flexShrink: 1,
+    fontVariant: ['tabular-nums'],
+  },
+  tabular: {
     fontVariant: ['tabular-nums'],
   },
   right: {

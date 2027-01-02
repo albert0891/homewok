@@ -36,7 +36,7 @@ export function KitchenScreen() {
   const { data } = household;
   const sections = useMemo(() => (data ? kitchenSections(data, today) : []), [data, today]);
   const toast = <Toast toast={kitchenToast.useToast()} onHide={kitchenToast.hide} />;
-  // The + in the title row and the empty kitchen's button both open the Add food sheet.
+  // The + in the title row and the empty kitchen's button both open the Add sheet.
   const addFood = { label: 'Add food', onPress: () => openSheet('/add-food') };
 
   // Leaving the tab hides the toast. A sheet takes the focus too, and shows its own

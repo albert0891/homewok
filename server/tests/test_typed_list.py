@@ -19,6 +19,7 @@ def row(**changes):
         "amount": 10,
         "unit": "count",
         "label": None,
+        "label_is_guess": False,
         "amount_is_guess": False,
         "is_staple": False,
         "storage": "fridge",
@@ -143,6 +144,7 @@ def test_units_and_dates_are_passed_on_as_typed():
         {"name": "  "},
         {"name": "x" * 81},
         {"label": "x" * 21},
+        {"label_is_guess": None},
         {"use_by": "Friday"},
     ],
 )
@@ -156,6 +158,25 @@ def test_a_food_without_a_label_or_a_date_is_fine():
 
     assert found.foods[0].label is None
     assert found.foods[0].use_by is None
+
+
+@pytest.mark.parametrize(
+    ("name", "label", "kept"),
+    [
+        ("Firm tofu", "block", "block"),
+        ("Bok choy", "bunch", "bunch"),
+        # "Avocados, 3 avocados" says it twice.
+        ("Avocados", "avocado", None),
+        ("Firm tofu", "Tofu", None),
+        # "Eggs, 12 dozens" is twelve times too many.
+        ("Eggs", "count", None),
+        ("Eggs", "Dozen", None),
+    ],
+)
+def test_drops_a_label_that_is_no_word_of_its_own(name, label, kept):
+    answer = {"foods": [row(name=name, label=label)], "unread": []}
+
+    assert FoodsFound.model_validate(answer).foods[0].label == kept
 
 
 @pytest.mark.parametrize(

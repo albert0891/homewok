@@ -49,6 +49,11 @@ export function joinMeta(parts: (string | null)[]): string | null {
   return [first, ...rest.map((part) => part.charAt(0).toLowerCase() + part.slice(1))].join(', ');
 }
 
+/** Where a purchase is kept: "Fridge", or "Freezer, Drawer 2" with a spot. */
+export function placeText(storage: string, spot: string | null): string {
+  return spot === null ? storage : `${storage}, ${spot}`;
+}
+
 /** One food in one storage place: the total of its purchases there, and the soonest date. */
 function foodRow(ingredient: Ingredient, batches: Batch[], storage: StorageId, today: Day): KitchenRow {
   const soonest = batches[0];

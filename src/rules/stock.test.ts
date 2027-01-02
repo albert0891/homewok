@@ -28,6 +28,7 @@ function purchase(fields: Partial<Purchase> = {}): Purchase {
     date_source: 'use_by',
     price_cents: 499,
     spot: null,
+    is_estimate: false,
     ...fields,
   };
 }
@@ -119,6 +120,58 @@ describe('addPurchase', () => {
     const changes = addPurchase(household({ ingredients: [rice] }), purchase({ name: 'rice', quantity: 5 }), newIds);
 
     expect(changes.ingredients?.[0]).toMatchObject({ id: rice.id, name: 'Rice', tracking: 'weight', status: null });
+  });
+});
+
+describe('a purchase that is not the usual one', () => {
+  const tofu = ingredient({
+    id: id(1),
+    name: 'Firm tofu',
+    tracking: 'count',
+    usual_amount: 2,
+    usual_unit: 'count',
+    usual_label: 'block',
+    usual_storage: 'fridge',
+  });
+  const data = household({ ingredients: [tofu] });
+
+  it('keeps an amount in another kind of unit for that purchase only', () => {
+    const changes = addPurchase(data, purchase({ name: 'Firm tofu', quantity: 1, unit: 'lb' }), newIds);
+
+    expect(changes.batches?.[0]).toMatchObject({ amount: toBase(1, 'lb'), unit: 'lb', label: null });
+    // Still counted in blocks, and the next one still starts from 2 blocks.
+    expect(changes.ingredients).toEqual([tofu]);
+  });
+
+  it('remembers where it went, even so', () => {
+    const changes = addPurchase(
+      data,
+      purchase({ name: 'Firm tofu', unit: 'lb', storage: 'freezer', spot: 'Drawer 1' }),
+      newIds,
+    );
+
+    expect(changes.ingredients).toEqual([{ ...tofu, usual_storage: 'freezer', usual_spot: 'Drawer 1' }]);
+  });
+
+  it('marks a guessed amount, and does not remember it as the usual one', () => {
+    const guess = purchase({ name: 'Firm tofu', quantity: 4, unit: 'count', label: 'pack', is_estimate: true });
+    const changes = addPurchase(data, guess, newIds);
+
+    expect(changes.batches?.[0]).toMatchObject({ amount: 4, label: 'pack', is_estimate: true });
+    expect(changes.ingredients).toEqual([tofu]);
+  });
+
+  it('knows how a new food is counted from a guess, but no usual amount', () => {
+    const changes = addPurchase(household(), purchase({ name: 'Bok choy', is_estimate: true }), newIds);
+
+    expect(changes.ingredients?.[0]).toMatchObject({
+      name: 'Bok choy',
+      tracking: 'weight',
+      usual_amount: null,
+      usual_unit: null,
+      usual_label: null,
+      usual_storage: 'fridge',
+    });
   });
 });
 

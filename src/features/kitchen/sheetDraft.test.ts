@@ -1,12 +1,13 @@
 import { applyChanges, type Changes } from '@/data/changes';
 import type { Batch, HouseholdData } from '@/data/rows';
 import { batch, household, id, ingredient, item, staple } from '@/data/testRows';
-import { toBase } from '@/data/units';
+import { toBase, type UnitId } from '@/data/units';
 
 import { kitchenSections } from './kitchenList';
 import {
   addFrom,
   type Draft,
+  type DraftAmount,
   draftFor,
   EMPTY_DRAFT,
   editFrom,
@@ -17,15 +18,16 @@ import {
   NO_PLACE,
   parsePrice,
   priceValue,
-  pickKind,
   type FoodSheet,
   type Saved,
   type Sheet,
   pickStorage,
+  problemOf,
   sheetFor,
   spotsIn,
   stapleSheetFor,
   stepped,
+  withTypedName,
 } from './sheetDraft';
 
 // Thursday, November 12, 2026.
@@ -33,6 +35,11 @@ const today = '2026-11-12';
 
 function draft(fields: Partial<Draft> = {}): Draft {
   return { ...EMPTY_DRAFT, ...fields };
+}
+
+/** An amount someone set on a page. */
+function set(quantity: number, unit: UnitId, fields: Partial<DraftAmount> = {}): DraftAmount {
+  return { quantity, unit, label: null, isEstimate: false, ...fields };
 }
 
 /** A food's sheet, for the tests that read its amount. */
@@ -80,6 +87,8 @@ const kitchen = household({
   ingredients: [eggs, tofu, milk, groundPork, staple({ id: id(5), name: 'Soy sauce' })],
 });
 
+const ALL_UNITS = ['lb', 'oz', 'gal', 'cup', 'fl oz', 'count'];
+
 describe('sheetFor', () => {
   it('starts a new food at 1 lb in the fridge, with a week to use it', () => {
     expect(sheetFor(kitchen, draft({ name: ' Pork  belly ' }), today)).toEqual({
@@ -87,8 +96,7 @@ describe('sheetFor', () => {
       food: undefined,
       isEstimate: false,
       tracking: 'weight',
-      kind: 'weight',
-      units: ['lb', 'oz'],
+      units: ALL_UNITS,
       quantity: 1,
       unit: 'lb',
       label: null,
@@ -136,22 +144,41 @@ describe('sheetFor', () => {
   it('keeps the amount the person set', () => {
     const sheet = sheetFor(
       kitchen,
-      draft({ name: 'Pork belly', amount: { quantity: 8, unit: 'oz' } }),
+      draft({ name: 'Pork belly', amount: set(8, 'oz') }),
       today,
     );
 
     expect(sheet).toMatchObject({ quantity: 8, unit: 'oz' });
   });
 
-  it('drops an amount set in a unit the food does not take', () => {
-    // Set while the name was still "Egg", a new food. Eggs are counted.
-    const sheet = sheetFor(
-      kitchen,
-      draft({ name: 'Eggs', amount: { quantity: 2, unit: 'lb' } }),
-      today,
-    );
+  it('keeps an amount in another kind of unit, with the units of that kind', () => {
+    // "firm tofu 1 lb" on the list, for a food the household counts in blocks.
+    const sheet = sheetFor(kitchen, draft({ name: 'Firm tofu', amount: set(1, 'lb') }), today);
 
-    expect(sheet).toMatchObject({ quantity: 12, unit: 'count' });
+    expect(sheet).toMatchObject({ food: tofu, quantity: 1, unit: 'lb', units: ['lb', 'oz'] });
+  });
+
+  it("gives a plain number the food's own word", () => {
+    const three = draft({ name: 'Firm tofu', amount: set(3, 'count') });
+
+    expect(sheetFor(kitchen, three, today)).toMatchObject({ quantity: 3, label: 'block' });
+  });
+
+  it("keeps a word that was typed, and a new food's", () => {
+    const packs = set(3, 'count', { label: 'pack' });
+
+    for (const name of ['Firm tofu', 'Silken tofu']) {
+      expect(sheetFor(kitchen, draft({ name, amount: packs }), today)).toMatchObject({
+        quantity: 3,
+        label: 'pack',
+      });
+    }
+  });
+
+  it('says when the amount is a guess', () => {
+    const guess = draft({ name: 'Lotus root', amount: set(1, 'lb', { isEstimate: true }) });
+
+    expect(sheetFor(kitchen, guess, today)).toMatchObject({ quantity: 1, isEstimate: true });
   });
 
   it('keeps the storage the person picked, and estimates the date for it', () => {
@@ -177,71 +204,43 @@ describe('sheetFor', () => {
       storage: 'fridge',
     });
   });
+});
 
-  it('treats every name as new until the household has loaded', () => {
-    expect(sheetFor(undefined, draft({ name: 'Eggs' }), today)).toMatchObject({
-      food: undefined,
-      unit: 'lb',
+describe('how a new food is kept track of', () => {
+  it('follows the unit, so nobody is asked about weight, volume, or count', () => {
+    expect(
+      sheetFor(kitchen, draft({ name: 'Oat milk', amount: set(0.5, 'gal') }), today),
+    ).toMatchObject({ tracking: 'volume', units: ALL_UNITS, quantity: 0.5, unit: 'gal' });
+    expect(
+      sheetFor(kitchen, draft({ name: 'Silken tofu', amount: set(2, 'count') }), today),
+    ).toMatchObject({ tracking: 'count', units: ALL_UNITS, quantity: 2, unit: 'count' });
+  });
+
+  it('offers a known food only the units of its own kind', () => {
+    expect(sheetFor(kitchen, draft({ name: 'Milk' }), today)).toMatchObject({
+      tracking: 'volume',
+      units: ['gal', 'cup', 'fl oz'],
+      unit: 'gal',
     });
   });
 });
 
-describe('how a new food is kept track of', () => {
-  it('starts a new liquid at 1 gal, with gal, cup, and fl oz', () => {
-    expect(sheetFor(kitchen, draft({ name: 'Oat milk', kind: 'volume' }), today)).toMatchObject({
-      kind: 'volume',
-      units: ['gal', 'cup', 'fl oz'],
-      quantity: 1,
-      unit: 'gal',
-      label: null,
-    });
+describe('withTypedName', () => {
+  it('fills in the usual amount of a food whose name is complete, when the one set does not fit', () => {
+    // 2 lb was set while the name was still "Egg", a new food. Eggs are counted.
+    const egg = draft({ name: 'Egg', amount: set(2, 'lb') });
+    const typed = withTypedName(kitchen, egg, 'Eggs');
+
+    expect(typed).toEqual({ ...egg, name: 'Eggs', amount: null });
+    expect(sheetFor(kitchen, typed, today)).toMatchObject({ quantity: 12, unit: 'count' });
   });
 
-  it('starts a new counted food at a plain 1, with no unit to choose and no word', () => {
-    expect(sheetFor(kitchen, draft({ name: 'Silken tofu', kind: 'count' }), today)).toMatchObject({
-      kind: 'count',
-      units: ['count'],
-      quantity: 1,
-      unit: 'count',
-      label: null,
-    });
-  });
+  it('keeps an amount that fits the food, and any amount of a new one', () => {
+    const egg = draft({ name: 'Egg', amount: set(6, 'count') });
+    expect(withTypedName(kitchen, egg, 'Eggs')).toEqual({ ...egg, name: 'Eggs' });
 
-  it('starts the amount again at 1 of the first unit when the kind changes', () => {
-    const halfGallon = draft({
-      name: 'Oat milk',
-      kind: 'volume',
-      amount: { quantity: 0.5, unit: 'gal' },
-    });
-
-    expect(sheetFor(kitchen, pickKind(halfGallon, 'weight'), today)).toMatchObject({
-      kind: 'weight',
-      quantity: 1,
-      unit: 'lb',
-    });
-    // Back to Volume: the ½ gal set before is not brought back.
-    expect(
-      sheetFor(kitchen, pickKind(pickKind(halfGallon, 'weight'), 'volume'), today),
-    ).toMatchObject({ quantity: 1, unit: 'gal' });
-  });
-
-  it('keeps the storage, the date, and the price when the kind changes', () => {
-    const picked = draft({
-      name: 'Oat milk',
-      storage: 'pantry',
-      date: '2026-12-01',
-      price: '3.99',
-    });
-
-    expect(pickKind(picked, 'count')).toEqual({ ...picked, kind: 'count', amount: null });
-  });
-
-  it('shows no choice for a food the household knows, whatever was picked while typing', () => {
-    // Volume was picked while the name was still "Mil", a new food.
-    const sheet = asFood(sheetFor(kitchen, draft({ name: 'Milk', kind: 'count' }), today));
-
-    expect(sheet).toMatchObject({ kind: null, units: ['gal', 'cup', 'fl oz'], unit: 'gal' });
-    expect(sheet.quantity).toBeCloseTo(0.5, 10);
+    const pork = draft({ name: 'Por', amount: set(2, 'lb') });
+    expect(withTypedName(kitchen, pork, 'Pork belly')).toEqual({ ...pork, name: 'Pork belly' });
   });
 });
 
@@ -251,21 +250,19 @@ describe('a staple', () => {
   const pantry = household({ ingredients: [eggs, lowSoySauce] });
 
   it('shows a new staple at Have with no place, and no amount, date, or price', () => {
-    expect(sheetFor(kitchen, draft({ name: 'Doubanjiang', kind: 'level' }), today)).toEqual({
+    expect(sheetFor(kitchen, draft({ name: 'Doubanjiang', staple: true }), today)).toEqual({
       name: 'Doubanjiang',
       food: undefined,
       tracking: 'level',
-      kind: 'level',
       level: 'have',
       storage: null,
     });
   });
 
-  it("shows a known staple's level and place, with no kind to choose", () => {
+  it("shows a known staple's level and place", () => {
     expect(sheetFor(pantry, draft({ name: 'soy sauce' }), today)).toMatchObject({
       food: lowSoySauce,
       tracking: 'level',
-      kind: null,
       level: 'low',
       storage: null,
     });
@@ -275,10 +272,10 @@ describe('a staple', () => {
     });
   });
 
-  it('shows no kind to choose for a known staple, whatever was picked while typing', () => {
-    expect(sheetFor(pantry, draft({ name: 'Soy sauce', kind: 'weight' }), today)).toMatchObject({
-      tracking: 'level',
-      kind: null,
+  it('never turns a known food into a staple, whatever was switched on while typing', () => {
+    expect(sheetFor(kitchen, draft({ name: 'Eggs', staple: true }), today)).toMatchObject({
+      tracking: 'count',
+      quantity: 12,
     });
   });
 
@@ -286,7 +283,7 @@ describe('a staple', () => {
     expect(
       sheetFor(
         kitchen,
-        draft({ name: 'Doubanjiang', kind: 'level', level: 'out', storage: 'fridge' }),
+        draft({ name: 'Doubanjiang', staple: true, level: 'out', storage: 'fridge' }),
         today,
       ),
     ).toMatchObject({ level: 'out', storage: 'fridge' });
@@ -300,10 +297,14 @@ describe('a staple', () => {
     });
   });
 
-  it('keeps a place someone tapped when the kind changes, both ways', () => {
-    const pantryStaple = draft({ name: 'Doubanjiang', kind: 'level', storage: 'pantry' });
+  it('keeps a place someone tapped when Staple is switched, both ways', () => {
+    const tapped = draft({ name: 'Doubanjiang', storage: 'pantry' });
 
-    expect(sheetFor(kitchen, pickKind(pantryStaple, 'weight'), today)).toMatchObject({
+    expect(sheetFor(kitchen, { ...tapped, staple: true }, today)).toMatchObject({
+      tracking: 'level',
+      storage: 'pantry',
+    });
+    expect(sheetFor(kitchen, tapped, today)).toMatchObject({
       tracking: 'weight',
       quantity: 1,
       unit: 'lb',
@@ -311,23 +312,17 @@ describe('a staple', () => {
       useBy: '2027-05-11',
       dateSource: 'estimated',
     });
-    const freezerFood = draft({ name: 'Doubanjiang', storage: 'freezer' });
-    expect(sheetFor(kitchen, pickKind(freezerFood, 'level'), today)).toMatchObject({
-      storage: 'freezer',
-    });
   });
 
   it("does not carry a food's default Fridge into Staple, and goes back to it from no place", () => {
     const untouched = draft({ name: 'Doubanjiang' });
-
     expect(sheetFor(kitchen, untouched, today)).toMatchObject({ storage: 'fridge' });
-    expect(sheetFor(kitchen, pickKind(untouched, 'level'), today)).toMatchObject({
+    expect(sheetFor(kitchen, { ...untouched, staple: true }, today)).toMatchObject({
       storage: null,
     });
-    const cleared = draft({ name: 'Doubanjiang', kind: 'level', storage: NO_PLACE });
-    expect(sheetFor(kitchen, pickKind(cleared, 'count'), today)).toMatchObject({
-      storage: 'fridge',
-    });
+
+    const cleared = draft({ name: 'Doubanjiang', storage: NO_PLACE });
+    expect(sheetFor(kitchen, cleared, today)).toMatchObject({ storage: 'fridge' });
   });
 });
 
@@ -473,10 +468,10 @@ describe('addFrom', () => {
     }
 
     expect(
-      kitchenAmount({ name: 'Oat milk', kind: 'volume', amount: { quantity: 0.5, unit: 'gal' } }),
+      kitchenAmount({ name: 'Oat milk', amount: set(0.5, 'gal') }),
     ).toBe('½ gal');
     expect(
-      kitchenAmount({ name: 'Silken tofu', kind: 'count', amount: { quantity: 2, unit: 'count' } }),
+      kitchenAmount({ name: 'Silken tofu', amount: set(2, 'count') }),
     ).toBe('2');
   });
 
@@ -492,7 +487,7 @@ describe('addFrom', () => {
     it('adds Doubanjiang with Fridge under Staples as Have, and not under Fridge', () => {
       const { after, sections } = staplesAfter(household(), {
         name: 'Doubanjiang',
-        kind: 'level',
+        staple: true,
         storage: 'fridge',
       });
 
@@ -510,7 +505,7 @@ describe('addFrom', () => {
     });
 
     it('adds Black vinegar with no place and no second line', () => {
-      const { sections } = staplesAfter(household(), { name: 'Black vinegar', kind: 'level' });
+      const { sections } = staplesAfter(household(), { name: 'Black vinegar', staple: true });
 
       expect(sections[0].data).toEqual([
         expect.objectContaining({ name: 'Black vinegar', meta: null, amount: 'Have' }),
@@ -533,7 +528,7 @@ describe('addFrom', () => {
 
     it('says when the name is missing', () => {
       expect(
-        addFrom(kitchen, sheetFor(kitchen, draft({ name: ' ', kind: 'level' }), today), newIds),
+        addFrom(kitchen, sheetFor(kitchen, draft({ name: ' ', staple: true }), today), newIds),
       ).toEqual({ problem: { kind: 'name' } });
     });
   });
@@ -550,6 +545,25 @@ describe('addFrom', () => {
   });
 });
 
+describe('problemOf', () => {
+  const problem = (fields: Partial<Draft>) =>
+    problemOf(sheetFor(household({ ingredients: [eggs] }), draft(fields), today));
+
+  it('finds a missing name, for a food and for a staple', () => {
+    expect(problem({ name: '  ' })).toEqual({ kind: 'name' });
+    expect(problem({ name: '', staple: true })).toEqual({ kind: 'name' });
+  });
+
+  it('finds a price it cannot read, which a staple does not have', () => {
+    expect(problem({ name: 'Eggs', price: '1.2.3' })).toEqual({ kind: 'price' });
+    expect(problem({ name: 'Fish sauce', staple: true, price: '1.2.3' })).toBeNull();
+  });
+
+  it('finds nothing wrong with a food that can be added', () => {
+    expect(problem({ name: 'Eggs', price: '4.99' })).toBeNull();
+  });
+});
+
 describe('editing a staple', () => {
   // The sample kitchen's Soy sauce is Low, with no place.
   const soySauce = staple({ id: id(5), name: 'Soy sauce', status: 'low' });
@@ -557,27 +571,26 @@ describe('editing a staple', () => {
   const pantry = household({ ingredients: [eggs, soySauce, sesameOil] });
 
   function saved(sheetDraft: Partial<Draft>, opened = soySauce, data = pantry): Saved {
-    return editStapleFrom(data, stapleSheetFor(data, draft(sheetDraft), opened), opened.id);
+    return editStapleFrom(data, stapleSheetFor(draft(sheetDraft), opened), opened.id);
   }
 
-  it('opens with its name, level, and place, and no kind to choose', () => {
-    expect(stapleSheetFor(pantry, draft({ name: 'Soy sauce' }), soySauce)).toEqual({
+  it('opens with its name, level, and place', () => {
+    expect(stapleSheetFor(draft({ name: 'Soy sauce' }), soySauce)).toEqual({
       name: 'Soy sauce',
       food: soySauce,
       tracking: 'level',
-      kind: null,
       level: 'low',
       storage: null,
     });
-    expect(stapleSheetFor(pantry, draft({ name: 'Sesame oil' }), sesameOil)).toMatchObject({
+    expect(stapleSheetFor(draft({ name: 'Sesame oil' }), sesameOil)).toMatchObject({
       level: 'out',
       storage: 'pantry',
     });
   });
 
   it('stays the same staple while its name is changed, even to an empty name', () => {
-    expect(stapleSheetFor(pantry, draft({ name: 'Eggs' }), soySauce).food).toBe(soySauce);
-    expect(stapleSheetFor(pantry, draft({ name: '' }), soySauce)).toMatchObject({
+    expect(stapleSheetFor(draft({ name: 'Eggs' }), soySauce).food).toBe(soySauce);
+    expect(stapleSheetFor(draft({ name: '' }), soySauce)).toMatchObject({
       tracking: 'level',
       level: 'low',
     });
@@ -638,36 +651,35 @@ describe('listOffer', () => {
   }
 
   it('offers the shopping list after a staple is saved at Out', () => {
-    const sheet = stapleSheetFor(pantry, draft({ name: 'Soy sauce', level: 'out' }), soySauce);
+    const sheet = stapleSheetFor(draft({ name: 'Soy sauce', level: 'out' }), soySauce);
     const offer = offerAfter(pantry, sheet, editStapleFrom(pantry, sheet, soySauce.id));
 
-    expect(offer?.ingredientId).toBe(soySauce.id);
-    expect(offer?.data.ingredients).toContainEqual({ ...soySauce, status: 'out' });
+    expect(offer).toBe(soySauce.id);
   });
 
   it('offers it again when Out is tapped for a staple that was already Out', () => {
     const out = household({ ingredients: [{ ...soySauce, status: 'out' }] });
-    const sheet = stapleSheetFor(out, draft({ name: 'Soy sauce', level: 'out' }), out.ingredients[0]);
+    const sheet = stapleSheetFor(draft({ name: 'Soy sauce', level: 'out' }), out.ingredients[0]);
 
-    expect(offerAfter(out, sheet, editStapleFrom(out, sheet, soySauce.id))?.ingredientId).toBe(soySauce.id);
+    expect(offerAfter(out, sheet, editStapleFrom(out, sheet, soySauce.id))).toBe(soySauce.id);
   });
 
   it('offers it for a new staple added at Out with the +, with its new id', () => {
-    const sheet = sheetFor(pantry, draft({ name: 'Doubanjiang', kind: 'level', level: 'out' }), today);
+    const sheet = sheetFor(pantry, draft({ name: 'Doubanjiang', staple: true, level: 'out' }), today);
     const offer = offerAfter(pantry, sheet, addFrom(pantry, sheet, { ingredient: id(9), batch: id(109) }));
 
-    expect(offer?.ingredientId).toBe(id(9));
+    expect(offer).toBe(id(9));
   });
 
   it('offers nothing for Have or Low, for a food, or for a staple already on the list', () => {
-    const low = stapleSheetFor(pantry, draft({ name: 'Soy sauce', level: 'low' }), soySauce);
+    const low = stapleSheetFor(draft({ name: 'Soy sauce', level: 'low' }), soySauce);
     expect(offerAfter(pantry, low, editStapleFrom(pantry, low, soySauce.id))).toBeNull();
 
     const food = sheetFor(pantry, draft({ name: 'Eggs' }), today);
     expect(offerAfter(pantry, food, addFrom(pantry, food, { ingredient: id(9), batch: id(109) }))).toBeNull();
 
     const listed = household({ ingredients: [soySauce], items: [item({ ingredient_id: soySauce.id, name: 'Soy sauce' })] });
-    const out = stapleSheetFor(listed, draft({ name: 'Soy sauce', level: 'out' }), soySauce);
+    const out = stapleSheetFor(draft({ name: 'Soy sauce', level: 'out' }), soySauce);
     expect(offerAfter(listed, out, editStapleFrom(listed, out, soySauce.id))).toBeNull();
   });
 });
@@ -733,7 +745,6 @@ describe('editing a purchase', () => {
     });
     expect(opened(pork)).toMatchObject({
       food: groundPork,
-      kind: null,
       units: ['lb', 'oz'],
       quantity: expect.closeTo(1, 10),
       unit: 'lb',
@@ -744,14 +755,37 @@ describe('editing a purchase', () => {
     });
   });
 
+  it('opens a purchase in its own unit, whatever its food is counted in', () => {
+    const pound = { ...tofuBatch, amount: toBase(1, 'lb'), unit: 'lb', label: null } as const;
+
+    expect(opened(pound)).toMatchObject({
+      food: tofu,
+      units: ['lb', 'oz'],
+      quantity: expect.closeTo(1, 10),
+      unit: 'lb',
+    });
+    // Saving something else leaves the amount alone.
+    expect(saved(pound, { spot: 'Top shelf' }).batches.find((row) => row.id === pound.id)).toEqual({
+      ...pound,
+      spot: 'Top shelf',
+    });
+  });
+
+  it("does not give a purchase its food's word when it has none", () => {
+    const plain = { ...tofuBatch, label: null };
+
+    expect(opened(plain).label).toBeNull();
+    expect(opened(plain, { amount: set(3, 'count') }).label).toBeNull();
+  });
+
   it('shows 8 oz after Ground pork is changed from 1 lb to 8 oz, not ½ lb', () => {
-    expect(kitchenAmount(saved(pork, { amount: { quantity: 8, unit: 'oz' } }), 'Ground pork')).toBe(
+    expect(kitchenAmount(saved(pork, { amount: set(8, 'oz') }), 'Ground pork')).toBe(
       '8 oz',
     );
   });
 
   it('shows 1 gal after Milk is changed from ½ gal to 1 gal', () => {
-    expect(kitchenAmount(saved(milkBatch, { amount: { quantity: 1, unit: 'gal' } }), 'Milk')).toBe(
+    expect(kitchenAmount(saved(milkBatch, { amount: set(1, 'gal') }), 'Milk')).toBe(
       '1 gal',
     );
   });
@@ -759,7 +793,7 @@ describe('editing a purchase', () => {
   it('shows 1 block after Firm tofu is changed from 2 blocks to 1', () => {
     expect(opened(tofuBatch)).toMatchObject({ units: ['count'], label: 'block' });
     expect(
-      kitchenAmount(saved(tofuBatch, { amount: { quantity: 1, unit: 'count' } }), 'Firm tofu'),
+      kitchenAmount(saved(tofuBatch, { amount: set(1, 'count') }), 'Firm tofu'),
     ).toBe('1 block');
   });
 
@@ -794,7 +828,7 @@ describe('editing a purchase', () => {
     expect(same.isEstimate).toBe(true);
     expect(saved(guess, { spot: 'Top shelf' }).batches[0].is_estimate).toBe(true);
     // The same number, typed: now someone has said it is right.
-    expect(saved(guess, { amount: { quantity: 1, unit: 'lb' } }).batches[0].is_estimate).toBe(false);
+    expect(saved(guess, { amount: set(1, 'lb') }).batches[0].is_estimate).toBe(false);
   });
 
   it('keeps the price', () => {
@@ -808,7 +842,7 @@ describe('editing a purchase', () => {
   });
 
   it("leaves the food's usual purchase as it was", () => {
-    const after = saved(pork, { amount: { quantity: 8, unit: 'oz' } });
+    const after = saved(pork, { amount: set(8, 'oz') });
 
     expect(after.ingredients.find((food) => food.id === groundPork.id)).toEqual(groundPork);
   });
@@ -827,7 +861,7 @@ describe('editing a purchase', () => {
 
   it('refuses a name another food has, and changes nothing', () => {
     expect(
-      editFrom(data, opened(pork, { name: 'eggs', amount: { quantity: 8, unit: 'oz' } }), pork),
+      editFrom(data, opened(pork, { name: 'eggs', amount: set(8, 'oz') }), pork),
     ).toEqual({
       problem: { kind: 'taken', name: 'Eggs' },
     });
@@ -864,7 +898,7 @@ describe('isChanged', () => {
 
   it('is false when nothing was touched, or was put back', () => {
     expect(changed({})).toBe(false);
-    expect(changed({ amount: { quantity: 2, unit: 'lb' } })).toBe(false);
+    expect(changed({ amount: set(2, 'lb') })).toBe(false);
     expect(changed({ name: ' Ground  pork ' })).toBe(false);
     expect(changed({ storage: 'fridge' })).toBe(false);
     expect(changed({ price: '8.5' })).toBe(false);
@@ -873,8 +907,8 @@ describe('isChanged', () => {
   it.each<[string, Partial<Draft>]>([
     ['the name', { name: 'Pork mince' }],
     ['an empty name', { name: '' }],
-    ['the amount', { amount: { quantity: 1.5, unit: 'lb' } }],
-    ['the unit', { amount: { quantity: 2, unit: 'oz' } }],
+    ['the amount', { amount: set(1.5, 'lb') }],
+    ['the unit', { amount: set(2, 'oz') }],
     ['the storage', { storage: 'freezer' }],
     ['the spot', { spot: 'Drawer 2' }],
     ['the date', { date: '2026-11-15' }],
@@ -889,14 +923,14 @@ describe('isChanged', () => {
     const guess = { ...pork, is_estimate: true };
 
     expect(changed({}, guess)).toBe(false);
-    expect(changed({ amount: { quantity: 2, unit: 'lb' } }, guess)).toBe(true);
+    expect(changed({ amount: set(2, 'lb') }, guess)).toBe(true);
   });
 
   it("sees a staple's new name or place", () => {
     const soySauce = staple({ id: id(5), name: 'Soy sauce', status: 'low' });
-    const start = stapleSheetFor(kitchen, draft({ name: 'Soy sauce' }), soySauce);
+    const start = stapleSheetFor(draft({ name: 'Soy sauce' }), soySauce);
     const now = (fields: Partial<Draft>) =>
-      stapleSheetFor(kitchen, draft({ name: 'Soy sauce', ...fields }), soySauce);
+      stapleSheetFor(draft({ name: 'Soy sauce', ...fields }), soySauce);
 
     expect(isChanged(now({}), start)).toBe(false);
     // Picked, then cleared again.

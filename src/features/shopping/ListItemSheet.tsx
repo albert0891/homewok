@@ -146,7 +146,7 @@ export function ListItemSheet({ itemId }: { itemId?: string }) {
 
       <TextField
         ref={nameField}
-        // The field keeps its own text, and the sheet only listens (see AddFoodSheet.tsx).
+        // The field keeps its own text, and the sheet only listens (see SheetName.tsx).
         defaultValue={draft.name}
         onChangeText={(name) => {
           change({ name });

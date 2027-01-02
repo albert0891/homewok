@@ -20,17 +20,20 @@ export const MAX_GROWTH: Record<TitleSize, number> = {
 type TitleProps = PropsWithChildren<{
   size: TitleSize;
   style?: StyleProp<TextStyle>;
+  /** Hides a title that VoiceOver already hears from the field it stands in. */
+  'aria-hidden'?: boolean;
 }>;
 
 /**
  * A title in the `ink` color: screen names, dish names, and sheet titles in the serif,
  * and the headers over a list's groups (`title3`) in the system font.
  */
-export function Title({ size, style, children }: TitleProps) {
+export function Title({ size, style, children, ...hidden }: TitleProps) {
   const colors = useColors();
 
   return (
     <Text
+      {...hidden}
       accessibilityRole="header"
       maxFontSizeMultiplier={MAX_GROWTH[size]}
       style={[type[size], { color: colors.ink }, style]}>

@@ -1,5 +1,16 @@
 # Dev Log
 
+## 2027-01-02
+
+- **A typed list becomes rows to confirm (`HW-29`).** The Kitchen's + opens the new Add sheet: type "ground pork 1 lb, 10 eggs", tap Next, check the rows, and add them all at once. One food can still be added by hand, with no AI. The old Add food form is gone.
+  - The user chose three cases before the code: a known food typed in another kind of unit keeps it for that purchase only, a known counted food typed with only a number takes its own word, and each unit the app does not have always turns into the same one. They are in `docs/decisions.md` (Adding Stock).
+  - Code: `readList.ts` calls the AI server and checks its answer with `zod`, `addList.ts` turns each food into the same draft a page typed by hand makes, and `AddSheet.tsx` holds the text, the list, and which page shows. `addListFrom` adds every row after the one before it and saves the lot as one set of Changes. `afterPurchase` in `stock.ts` is now the one place that decides what a food remembers, and the shopping list uses it too, so checking off an item in another kind of unit no longer switches the food.
+  - **The AI server changed too, which the card did not plan.** "firm tofu 3" came back as 3 packages: Gemini had guessed the word, and nothing said so. It now marks such a word (`label_is_guess`), and the server drops a word that repeats the name, and "count" and "dozen". In 18 real calls the mark was right every time. In 6 calls with no amounts typed, the words that say nothing were gone.
+  - New setting, optional: `EXPO_PUBLIC_AI_SERVER_URL`, for an AI server that is not on this Mac.
+  - Fixed on the way: a purchase in another kind of unit than its food opened with the food's usual amount, and now opens with its own. The placeholder "Food name" lost the top of its letters in the serif, so the field now draws its own. React Native puts a `Switch` at the top of its row unless told otherwise.
+  - Tried on the iPhone 18 Pro Simulator with the real server: the card's 14 checks, except that lotus root stood in for bok choy as the new food with a guessed amount; the three cases above; the server switched off and on again; a price that cannot be read; and the largest text size. 38 real Gemini calls, about $0.05.
+  - Not verified: a real phone, VoiceOver itself, and closing the sheet while a list is being read, which only the tests cover. After Discard on the page for one food, the keyboard stays down until the text card is tapped.
+
 ## 2026-12-31
 
 - **The Kitchen's sheets are rebuilt in the new design (`HW-92`, with `HW-63` inside it).** A food, several purchases of one, and a staple. Adding food keeps its old look until `HW-29`, and Shopping's sheets and Settings until `HW-93`; the four parts only they use wait in `src/components/old/`.

@@ -1,21 +1,20 @@
 /**
  * The rules behind the Kitchen's sheets: what they show for what the person has typed
  * and tapped so far, whether that changes anything, and what Save does. The same rules
- * add a purchase (HW-12), change one opened from its Kitchen row (HW-13), and change a
- * staple opened from its row (HW-17).
+ * add a food by hand or from a list (HW-29), change a purchase opened from its Kitchen
+ * row (HW-13), and change a staple opened from its row (HW-17).
  *
- * A new food is asked how it is kept track of: Weight, Volume, Count, or Staple
- * (HW-64, HW-66). A staple has a level and an optional place instead of an amount, a
- * date, and a price.
+ * Nobody is asked whether a new food is weighed, poured, or counted: its unit says so.
+ * A staple has a level and an optional place instead of an amount, a date, and a price.
  *
  * Nothing here knows any food. A food the household knows brings its usual purchase,
- * the last one added. The units and their one-tap amounts come from units.ts, and
- * the date estimates from storages.ts.
+ * the last one added. The units come from units.ts, and the date estimates from
+ * storages.ts.
  */
 import { applyChanges, type Changes } from '@/data/changes';
 import type { Batch, HouseholdData, Ingredient, StapleStatus } from '@/data/rows';
 import { DEFAULT_STORAGE, type StorageId } from '@/data/storages';
-import { fromBase, type Kind, type UnitId, unitOf, unitsOfKind } from '@/data/units';
+import { fromBase, type Kind, type UnitId, unitOf, UNITS, unitsOfKind } from '@/data/units';
 import { type Amount, amountFor, NEW_FOOD_KIND, nudge } from '@/rules/amounts';
 import { type Day, estimateUseBy } from '@/rules/dates';
 import { listedItem } from '@/rules/shoppingList';
@@ -31,9 +30,6 @@ import {
   sameName,
 } from '@/rules/stock';
 
-/** How a food is kept track of: by weight, volume, or count, or as a staple ('level'). */
-export type Tracking = Ingredient['tracking'];
-
 /** A new staple is assumed to be on hand. */
 const NEW_STAPLE_LEVEL: StapleStatus = 'have';
 
@@ -46,17 +42,24 @@ const MAX_PRICE_CENTS = 9_999_999;
 /** Dollars, with up to two digits of cents: "4", "4.99", ".5". */
 const PRICE_PATTERN = /^(\d+\.?\d{0,2}|\.\d{1,2})$/;
 
+/** An amount with a counted food's own word, such as "block". */
+export type DraftAmount = Amount & {
+  /** Only matters with a counted unit. Null is a plain number. */
+  label: string | null;
+  /** True while it is a guess nobody has changed, shown with "~". */
+  isEstimate: boolean;
+};
+
 /**
- * What the person has typed and tapped. An amount, a level, a storage, or a date that
- * is still null was not touched, so it follows the food: the purchase being changed,
- * the food's usual purchase, or the defaults for a new one.
+ * What the person has typed and tapped, or the AI has read. An amount, a level, a
+ * storage, or a date that is still null was not touched, so it follows the food: the
+ * purchase being changed, the food's usual purchase, or the defaults for a new one.
  */
 export type Draft = {
   name: string;
-  /** How a new food is kept track of, once the person has picked it. */
-  kind: Tracking | null;
-  /** Kept with the unit it was set in, since the number means nothing without it. */
-  amount: Amount | null;
+  /** Whether a new food is a staple. A food the household knows stays what it is. */
+  staple: boolean;
+  amount: DraftAmount | null;
   /** A staple's Have, Low, or Out. */
   level: StapleStatus | null;
   /** NO_PLACE only for a staple whose place was cleared. A food always has a storage. */
@@ -71,7 +74,7 @@ export type Draft = {
 
 export const EMPTY_DRAFT: Draft = {
   name: '',
-  kind: null,
+  staple: false,
   amount: null,
   level: null,
   storage: null,
@@ -90,23 +93,15 @@ type SheetBase = {
    * name field says, since that field renames it.
    */
   food: Ingredient | undefined;
-  /**
-   * How a new food is kept track of: the choice the sheet shows. Null for a food the
-   * household knows, which keeps its own kind, so the sheet shows no choice.
-   */
-  kind: Tracking | null;
 };
 
 /** What the sheet shows for a food with an amount, and what Save keeps. */
 export type FoodSheet = SheetBase &
-  Amount & {
+  DraftAmount & {
+    /** What the amount's unit measures. */
     tracking: Kind;
-    /** True while the amount is a guess nobody has changed, shown with "~". */
-    isEstimate: boolean;
     /** The units to choose from. With only one, as for a counted food, there is no unit control. */
     units: UnitId[];
-    /** A counted food's own word, such as "block". */
-    label: string | null;
     storage: StorageId;
     useBy: Day;
     /** 'estimated' while the date is the app's guess. */
@@ -175,12 +170,10 @@ export function draftFor(food: Ingredient, batch: Batch): Draft {
  * there, so a spot is still offered once its food is used up. A to Z, since purchases
  * keep no time they were added, and each once, whatever its capitals.
  */
-export function spotsIn(data: HouseholdData | undefined, storage: StorageId): string[] {
+export function spotsIn(data: HouseholdData, storage: StorageId): string[] {
   const used = [
-    ...(data?.batches ?? [])
-      .filter((batch) => batch.storage === storage)
-      .map((batch) => batch.spot),
-    ...(data?.ingredients ?? [])
+    ...data.batches.filter((batch) => batch.storage === storage).map((batch) => batch.spot),
+    ...data.ingredients
       .filter((food) => food.tracking !== 'level' && food.usual_storage === storage)
       .map((food) => food.usual_spot),
   ];
@@ -207,7 +200,7 @@ function spotFor(typed: string | null, spots: string[]): string | null {
  * cleared, since "Drawer 2" in the freezer means nothing in the fridge.
  */
 export function pickStorage(
-  data: HouseholdData | undefined,
+  data: HouseholdData,
   draft: Draft,
   sheet: FoodSheet,
   storage: StorageId,
@@ -216,36 +209,45 @@ export function pickStorage(
   return { ...draft, storage, spot: keep ? draft.spot : '' };
 }
 
-/** How the food is kept track of, or a new one as picked. */
-function trackingFor(
-  food: Ingredient | undefined,
-  picked: Tracking | null,
-): { tracking: Tracking; known: boolean } {
-  if (food === undefined) {
-    return { tracking: picked ?? NEW_FOOD_KIND, known: false };
-  }
-  return { tracking: food.tracking, known: true };
+/**
+ * The name as typed on the page that adds one by hand. Once it is the name of a food the
+ * household knows, an amount set for a new food in another kind of unit makes way for
+ * that food's usual one.
+ */
+export function withTypedName(data: HouseholdData, draft: Draft, name: string): Draft {
+  const food = findIngredient(data, name);
+  const fits =
+    food === undefined ||
+    draft.amount === null ||
+    unitOf(draft.amount.unit).kind === food.tracking;
+  return { ...draft, name, amount: fits ? draft.amount : null };
 }
 
 /**
- * A new food's kind, picked in the sheet. The amount starts again at 1 of the kind's
- * first unit, since a number means nothing in another kind's unit; the rest stays,
- * the storage too, so a place someone tapped is kept both ways.
+ * The amount a food starts from: its usual purchase, or 1 of the first unit of its kind
+ * when nothing is remembered. A new food starts at 1 lb.
  */
-export function pickKind(draft: Draft, kind: Tracking): Draft {
-  return { ...draft, kind, amount: null };
+export function startAmount(food: Ingredient | undefined): DraftAmount {
+  const kind = food === undefined || food.tracking === 'level' ? NEW_FOOD_KIND : food.tracking;
+  const units = unitsOfKind(kind).map((unit) => unit.id);
+  return { ...amountFor(food, units, null), label: food?.usual_label ?? null, isEstimate: false };
+}
+
+/** The amount of the purchase being changed. */
+function ownAmount({ amount, unit, label, is_estimate }: Batch): DraftAmount {
+  return { quantity: fromBase(amount, unit), unit, label, isEstimate: is_estimate };
 }
 
 /** The purchase's own food when changing one, else the food with the typed name. */
 function foodFor(
-  data: HouseholdData | undefined,
+  data: HouseholdData,
   name: string,
   editing: Batch | undefined,
 ): Ingredient | undefined {
   if (editing) {
-    return data?.ingredients.find((ingredient) => ingredient.id === editing.ingredient_id);
+    return data.ingredients.find((ingredient) => ingredient.id === editing.ingredient_id);
   }
-  return data && name !== '' ? findIngredient(data, name) : undefined;
+  return findIngredient(data, name);
 }
 
 /**
@@ -270,44 +272,37 @@ function dateFor(
 
 /**
  * What the sheet shows for the draft. `editing` is the purchase being changed, when
- * the sheet was opened from a Kitchen row. It works before the household has loaded
- * too: every name is new then.
+ * the sheet was opened from a Kitchen row.
  */
-export function sheetFor(
-  data: HouseholdData | undefined,
-  draft: Draft,
-  today: Day,
-  editing?: Batch,
-): Sheet {
+export function sheetFor(data: HouseholdData, draft: Draft, today: Day, editing?: Batch): Sheet {
   const name = cleanName(draft.name);
   const food = foodFor(data, name, editing);
-  const { tracking, known } = trackingFor(food, draft.kind);
-  // Only a new food is asked. Changing a purchase never turns it into another kind.
-  const base = { name, food, kind: known || editing ? null : tracking };
-
-  if (tracking === 'level') {
-    return { ...base, ...stapleFields(draft, food) };
+  const isStaple = food ? food.tracking === 'level' : draft.staple;
+  if (isStaple) {
+    return { name, food, ...stapleFields(draft, food) };
   }
 
-  const units = unitsOfKind(tracking).map((unit) => unit.id);
-  const own = editing && { quantity: fromBase(editing.amount, editing.unit), unit: editing.unit };
-  const { quantity, unit } = amountFor(food, units, draft.amount ?? own ?? null);
+  const amount = draft.amount ?? (editing ? ownAmount(editing) : startAmount(food));
+  const { kind } = unitOf(amount.unit);
+  // A new food may still be kept track of in any way. A known one has only the units of
+  // the amount's own kind, which is the food's, unless this one was typed in another.
+  const units = food ? unitsOfKind(kind) : UNITS;
   const picked = draft.storage === NO_PLACE ? null : draft.storage;
   const storage = picked ?? editing?.storage ?? food?.usual_storage ?? DEFAULT_STORAGE;
-  // Only a counted food has a word, and a new one has none yet.
-  const label = editing ? editing.label : (food?.usual_label ?? null);
   const spots = spotsIn(data, storage);
   // The purchase's own spot when changing one, else the food's last one.
   const startSpot = editing ? editing.spot : (food?.usual_spot ?? null);
 
   return {
-    ...base,
-    tracking,
-    units,
-    quantity,
-    unit,
-    label: unitOf(unit).kind === 'count' ? label : null,
-    isEstimate: draft.amount === null && editing !== undefined && editing.is_estimate,
+    name,
+    food,
+    ...amount,
+    // A purchase that is there already keeps its own word, or none. Otherwise a plain
+    // number of a known food takes the food's: "firm tofu 3" is 3 blocks (the user,
+    // 2027-01-02).
+    label: editing ? editing.label : (amount.label ?? food?.usual_label ?? null),
+    tracking: kind,
+    units: units.map((unit) => unit.id),
     storage,
     ...dateFor(draft, storage, today, editing),
     priceCents: parsePrice(draft.price),
@@ -343,12 +338,8 @@ function stapleFields(
  * What the sheet shows for a staple opened from its Kitchen row (HW-17).
  * It is always that staple, whatever the name field says, since that field renames it.
  */
-export function stapleSheetFor(
-  data: HouseholdData | undefined,
-  draft: Draft,
-  staple: Ingredient,
-): StapleSheet {
-  return { name: cleanName(draft.name), food: staple, kind: null, ...stapleFields(draft, staple) };
+export function stapleSheetFor(draft: Draft, staple: Ingredient): StapleSheet {
+  return { name: cleanName(draft.name), food: staple, ...stapleFields(draft, staple) };
 }
 
 /** What Save keeps from a food's sheet and from a staple's. A new amount is compared below. */
@@ -406,12 +397,22 @@ function purchaseFrom(sheet: FoodSheet): Purchase | Problem {
     quantity: sheet.quantity,
     unit: sheet.unit,
     label: sheet.label,
+    is_estimate: sheet.isEstimate,
     storage: sheet.storage,
     use_by: sheet.useBy,
     date_source: sheet.dateSource,
     price_cents: sheet.priceCents,
     spot: sheet.spot,
   };
+}
+
+/** What is missing before the food on the sheet can be added, or null. */
+export function problemOf(sheet: Sheet): Problem | null {
+  if (sheet.tracking === 'level') {
+    return sheet.name === '' ? { kind: 'name' } : null;
+  }
+  const purchase = purchaseFrom(sheet);
+  return 'kind' in purchase ? purchase : null;
 }
 
 /**
@@ -464,15 +465,14 @@ export function editStapleFrom(data: HouseholdData, sheet: StapleSheet, stapleId
 }
 
 /**
- * After a save, which food to offer to put on the shopping list, with the household as
- * it is after the save: a staple set to Out, every time, from either sheet, unless it
+ * After a save, the id of the food to offer to put on the shopping list: a staple set to Out, every time, from either sheet, unless it
  * is on the list already (HW-17). Null when there is nothing to ask.
  */
 export function listOffer(
   data: HouseholdData,
   sheet: Sheet,
   changes: Changes,
-): { data: HouseholdData; ingredientId: string } | null {
+): string | null {
   if (sheet.tracking !== 'level' || sheet.level !== 'out') {
     return null;
   }
@@ -481,7 +481,7 @@ export function listOffer(
   if (!staple || listedItem(after, staple.name)) {
     return null;
   }
-  return { data: after, ingredientId: staple.id };
+  return staple.id;
 }
 
 /**
@@ -499,6 +499,5 @@ export function editFrom(data: HouseholdData, sheet: FoodSheet, editing: Batch):
     // An empty name was caught above, so this is a name another food has.
     return { problem: renameProblem(renamed) };
   }
-  const edit = { ...purchase, is_estimate: sheet.isEstimate };
-  return { changes: { ...renamed.changes, ...editBatch(data, editing.id, edit) } };
+  return { changes: { ...renamed.changes, ...editBatch(data, editing.id, purchase) } };
 }

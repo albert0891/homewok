@@ -1,7 +1,8 @@
 import DateTimePicker from '@react-native-community/datetimepicker';
+import { useState } from 'react';
 import { StyleSheet, Text, TextInput, useColorScheme, View } from 'react-native';
 
-import { DetailGroup, DetailRow } from '@/components/DetailRow';
+import { animateRows, DetailGroup, DetailRow } from '@/components/DetailRow';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { SheetProblem } from '@/components/SheetName';
 import { UseSoonPill } from '@/components/UseSoonPill';
@@ -12,22 +13,33 @@ import { dateNote, dateValue, toDate, toDay } from '@/rules/dates';
 import { space, type, useColors } from '@/theme/theme';
 
 import { AmountEditor } from './AmountEditor';
+import { placeText } from './kitchenList';
 import { type Draft, type FoodSheet, priceValue, type Problem } from './sheetDraft';
 import { PRICE_LENGTH, problemText, STORAGE_OPTIONS } from './sheetText';
 import { SpotTray } from './SpotTray';
 import { useToday } from './useToday';
 
-export type RowId = 'amount' | 'keptIn' | 'useBy' | 'price';
+type RowId = 'amount' | 'keptIn' | 'useBy' | 'price';
+
+/** Which of the rows is open, one at a time. `start` is the one the page opens with. */
+export function useOpenRow(start: RowId | null) {
+  const [id, open] = useState(start);
+
+  return {
+    id,
+    open,
+    toggle(row: RowId) {
+      animateRows();
+      open(row === id ? null : row);
+    },
+  };
+}
 
 type PurchaseRowsProps = {
   draft: Draft;
   sheet: FoodSheet;
   problem: Problem | null;
-  /** The one row that is open, or null. */
-  openRow: RowId | null;
-  onToggle: (row: RowId) => void;
-  /** The price's keyboard was put away. */
-  onPriceDone: () => void;
+  rows: ReturnType<typeof useOpenRow>;
   onChange: (fields: Partial<Draft>) => void;
   onPickStorage: (storage: StorageId) => void;
 };
@@ -37,9 +49,7 @@ export function PurchaseRows({
   draft,
   sheet,
   problem,
-  openRow,
-  onToggle,
-  onPriceDone,
+  rows,
   onChange,
   onPickStorage,
 }: PurchaseRowsProps) {
@@ -54,7 +64,7 @@ export function PurchaseRows({
 
   /** What every row needs to know about being open. */
   function row(id: RowId) {
-    return { open: openRow === id, onToggle: () => onToggle(id) };
+    return { open: rows.id === id, onToggle: () => rows.toggle(id) };
   }
 
   return (
@@ -70,7 +80,7 @@ export function PurchaseRows({
 
       <DetailRow
         label="Kept in"
-        value={[storageOf(sheet.storage).label, sheet.spot].filter(Boolean).join(', ')}
+        value={placeText(storageOf(sheet.storage).label, sheet.spot)}
         {...row('keptIn')}>
         <SegmentedControl
           options={STORAGE_OPTIONS}
@@ -102,7 +112,8 @@ export function PurchaseRows({
           <PriceField
             price={draft.price}
             onChange={(price) => onChange({ price })}
-            onDone={onPriceDone}
+            // Putting the keyboard away closes the row, unless another was opened.
+            onDone={() => rows.open((current) => (current === 'price' ? null : current))}
           />
         }
         {...row('price')}>

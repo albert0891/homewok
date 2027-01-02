@@ -5,10 +5,11 @@ const valid = {
   supabasePublishableKey: 'sb_publishable_abc123',
   googleWebClientId: '111-web.apps.googleusercontent.com',
   googleIosClientId: '111-ios.apps.googleusercontent.com',
+  aiServerUrl: 'http://192.168.1.20:8000',
 };
 
 describe('parseEnv', () => {
-  it('returns the values when all four are filled in', () => {
+  it('returns the values when all of them are filled in', () => {
     expect(parseEnv(valid)).toEqual(valid);
   });
 
@@ -23,6 +24,7 @@ describe('parseEnv', () => {
       supabasePublishableKey: '',
       googleWebClientId: '   ',
       googleIosClientId: undefined,
+      aiServerUrl: undefined,
     };
     expect(() => parseEnv(empty)).toThrow(
       [
@@ -31,6 +33,18 @@ describe('parseEnv', () => {
         '- EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID is empty',
         '- EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID is empty',
       ].join('\n'),
+    );
+  });
+
+  it('looks for the AI server on this Mac when no address is given', () => {
+    for (const aiServerUrl of [undefined, '', '  ']) {
+      expect(parseEnv({ ...valid, aiServerUrl }).aiServerUrl).toBe('http://localhost:8000');
+    }
+  });
+
+  it.each(['localhost:8000', 'http://localhost:8000/'])('refuses %s as the AI server', (address) => {
+    expect(() => parseEnv({ ...valid, aiServerUrl: address })).toThrow(
+      'EXPO_PUBLIC_AI_SERVER_URL should look like http://localhost:8000',
     );
   });
 

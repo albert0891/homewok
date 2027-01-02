@@ -15,13 +15,15 @@ type SheetNameProps = {
   onChange: (name: string) => void;
   /** What is wrong with the name, said under it, or null. */
   problem: string | null;
+  /** A quiet line under the name: "Filled in from last time." */
+  note?: string | null;
 };
 
 /**
  * A food's name as its sheet's headline (design/components/BottomSheet.md). The pencil
  * says it can be changed, and a tap puts the cursor in it, right there.
  */
-export function SheetName({ name, maxLength, onChange, problem }: SheetNameProps) {
+export function SheetName({ name, maxLength, onChange, problem, note }: SheetNameProps) {
   const colors = useColors();
   const { fontScale } = useWindowDimensions();
   const [typing, setTyping] = useState(false);
@@ -38,31 +40,39 @@ export function SheetName({ name, maxLength, onChange, problem }: SheetNameProps
     <View style={styles.block}>
       {/* With nothing typed there would be no name to tap, so the field stays. */}
       {typing || name.trim() === '' ? (
-        <TextInput
-          // The field keeps its own text, and the sheet only listens. A field whose text
-          // the screen sets back on every key can lose letters typed quickly.
-          defaultValue={name}
-          onChangeText={onChange}
-          onBlur={() => setTyping(false)}
-          autoFocus
-          placeholder="Food name"
-          placeholderTextColor={colors.inkMuted}
-          accessibilityLabel="Food name"
-          autoCapitalize="sentences"
-          // Food names come in any language, and autocorrect would change some of them.
-          autoCorrect={false}
-          maxLength={maxLength}
-          returnKeyType="done"
-          selectionColor={colors.accent}
-          maxFontSizeMultiplier={MAX_GROWTH.title1}
-          style={[
-            styles.field,
-            {
-              color: colors.ink,
-              minHeight: type.title1.lineHeight * Math.min(fontScale, MAX_GROWTH.title1),
-            },
-          ]}
-        />
+        <View style={styles.fieldBox}>
+          {/* The field's own placeholder would lose the top of its letters in the serif. */}
+          {name === '' && (
+            <Title size="title1" aria-hidden style={[styles.hint, { color: colors.inkMuted }]}>
+              Food name
+            </Title>
+          )}
+          <TextInput
+            // The field keeps its own text, and the sheet only listens. A field whose text
+            // the screen sets back on every key can lose letters typed quickly.
+            defaultValue={name}
+            onChangeText={onChange}
+            // A new food starts here with no name, and stays in the field after one letter.
+            onFocus={() => setTyping(true)}
+            onBlur={() => setTyping(false)}
+            autoFocus
+            accessibilityLabel="Food name"
+            autoCapitalize="sentences"
+            // Food names come in any language, and autocorrect would change some of them.
+            autoCorrect={false}
+            maxLength={maxLength}
+            returnKeyType="done"
+            selectionColor={colors.accent}
+            maxFontSizeMultiplier={MAX_GROWTH.title1}
+            style={[
+              styles.field,
+              {
+                color: colors.ink,
+                minHeight: type.title1.lineHeight * Math.min(fontScale, MAX_GROWTH.title1),
+              },
+            ]}
+          />
+        </View>
       ) : (
         <Pressable
           accessibilityRole="button"
@@ -77,6 +87,7 @@ export function SheetName({ name, maxLength, onChange, problem }: SheetNameProps
         </Pressable>
       )}
       {problem !== null && <SheetProblem text={problem} />}
+      {note && <Text style={[type.subhead, { color: colors.inkMuted }]}>{note}</Text>}
     </View>
   );
 }
@@ -105,6 +116,12 @@ const styles = StyleSheet.create({
   },
   text: {
     flexShrink: 1,
+  },
+  fieldBox: {
+    justifyContent: 'center',
+  },
+  hint: {
+    position: 'absolute',
   },
   field: {
     // No line height: in a one-line field on iOS it pushes the text below the middle.

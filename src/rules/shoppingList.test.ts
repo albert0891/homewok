@@ -206,6 +206,19 @@ describe('buyItem', () => {
     expect(bought?.changes.batches?.[0]).toMatchObject({ amount: toBase(0.5, 'gal'), unit: 'gal', storage: 'fridge' });
   });
 
+  it('keeps how a food is counted when it was listed in another kind of unit', () => {
+    const tofu = ingredient({ id: id(1), name: 'Firm tofu', usual_amount: 2, usual_unit: 'count', usual_label: 'block' });
+    const data = household({
+      ingredients: [tofu],
+      items: [item({ id: id(201), name: 'Firm tofu', amount: toBase(1, 'lb'), unit: 'lb' })],
+    });
+
+    const bought = buyItem(data, id(201), newIds, today);
+
+    expect(bought?.changes.ingredients).toEqual([tofu]);
+    expect(bought?.changes.batches?.[0]).toMatchObject({ amount: toBase(1, 'lb'), unit: 'lb' });
+  });
+
   it('finds the food by name when the item is not linked to one', () => {
     const tofu = ingredient({ id: id(1), name: 'Tofu' });
     const data = household({ ingredients: [tofu], items: [item({ id: id(201), name: 'TOFU' })] });

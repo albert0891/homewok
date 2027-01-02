@@ -1,16 +1,14 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
 
 import { DetailGroup, PageRow } from '@/components/DetailRow';
+import { SheetHeadline } from '@/components/SheetHeadline';
 import { SheetPage } from '@/components/SheetPage';
-import { Title } from '@/components/Title';
 import { useCloseSheet } from '@/components/useCloseSheet';
 import { useHousehold } from '@/data/household';
 import type { Batch, HouseholdData, Ingredient } from '@/data/rows';
 import { type StorageId, STORAGES } from '@/data/storages';
 import { formatAmount } from '@/rules/amounts';
 import { dateLine, soonestFirst } from '@/rules/dates';
-import { space, type, useColors } from '@/theme/theme';
 
 import { GonePage } from './GonePage';
 import { joinMeta } from './kitchenList';
@@ -82,7 +80,6 @@ type PurchaseListPageProps = {
 
 /** Several purchases of one food in one storage. The tiles act on all of them. */
 function PurchaseListPage({ data, food, storage, batches, onOpen }: PurchaseListPageProps) {
-  const colors = useColors();
   const today = useToday();
   const { leave, finish } = useCloseSheet(null);
   const act = useSheetAction(finish);
@@ -90,10 +87,7 @@ function PurchaseListPage({ data, food, storage, batches, onOpen }: PurchaseList
 
   return (
     <SheetPage leave="close" onLeave={leave}>
-      <View style={styles.headline}>
-        <Title size="title1">{food.name}</Title>
-        <Text style={[type.subhead, { color: colors.inkMuted }]}>{`${count} in the ${storage}`}</Text>
-      </View>
+      <SheetHeadline title={food.name} line={`${count} in the ${storage}`} />
       <UsedTiles
         data={data}
         food={food}
@@ -114,10 +108,3 @@ function PurchaseListPage({ data, food, storage, batches, onOpen }: PurchaseList
     </SheetPage>
   );
 }
-
-const styles = StyleSheet.create({
-  headline: {
-    gap: space[1],
-    paddingHorizontal: space[1],
-  },
-});
